@@ -290,3 +290,20 @@ func test_bisa_diulang() -> void:
 				s.lines.map(func(l: GameState.Line) -> Array:
 					return [l.riders, l.income, l.cost, l.riders_today, l.income_today])])
 	check(hasil[0] == hasil[1], "dua permainan harus sama")
+
+
+func test_alasan_tarif_memakai_format_rupiah() -> void:
+	var s := _dengan_trayek()
+	check(Lines.set_fare(s, s.lines[0].id, -1).contains(Rupiah.full(Balance.MAX_FARE)), "format rupiah")
+
+
+func test_biaya_ubah_halte() -> void:
+	var s := _dengan_trayek()
+	var t: GameState.Line = s.lines[0]
+	var panjang := PackedInt32Array([A, B, C])
+	var biaya: int = Lines.quote_change(s, t, panjang)
+	var kas: int = s.cash
+	Lines.set_stops(s, t.id, panjang)
+	check(biaya == Balance.STOP_PRICE[ANGKOT] and kas - s.cash == biaya, "biaya harus sama dengan yang dibayar")
+	check(Lines.quote_change(s, t, PackedInt32Array([A, B])) == 0, "memendekkan trayek gratis")
+	check(Lines.quote_change(s, t, PackedInt32Array([A])) == 0, "halte tidak valid bernilai 0")

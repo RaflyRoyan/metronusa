@@ -303,7 +303,7 @@ func test_penjelasan_setelah_tarif_berubah() -> void:
 		tarif += Lines.find(s, id).fare
 	var menit := roundi(g.transit_cost - tarif / Balance.RUPIAH_PER_MINUTE
 			- (g.lines.size() - 1) * Balance.TRANSFER_PENALTY)
-	var harapan := "Dengan angkutan umum %d menit, tarif Rp%d," % [menit, tarif]
+	var harapan := "Dengan angkutan umum %d menit, tarif %s," % [menit, Rupiah.full(tarif)]
 	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
 	for line: GameState.Line in s.lines:
 		Lines.set_fare(s, line.id, 50000)

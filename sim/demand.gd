@@ -159,16 +159,16 @@ static func explain(s: GameState, g: GameState.Group) -> String:
 	var motor: String = "Tidak ada jalan untuk motor."
 	if g.motor_cost >= 0.0:
 		var uang: int = _motor_money(g.motor_path)
-		motor = "Dengan motor %d menit, biaya Rp%d." % [
-				roundi(g.motor_cost - uang / Balance.RUPIAH_PER_MINUTE), uang]
+		motor = "Dengan motor %d menit, biaya %s." % [
+				roundi(g.motor_cost - uang / Balance.RUPIAH_PER_MINUTE), Rupiah.full(uang)]
 	if g.transit_cost < 0.0:
 		var akibat: String = "Semua naik motor." if g.motor_cost >= 0.0 else "Perjalanan batal."
 		return judul + motor + " Angkutan umum: tidak ada trayek yang menghubungkan. " + akibat
 	var transit: int = maxi(0, g.lines.size() - 1)
 	var menit: float = g.transit_cost - g.fare / Balance.RUPIAH_PER_MINUTE \
 			- transit * Balance.TRANSFER_PENALTY
-	var angkutan: String = " Dengan angkutan umum %d menit, tarif Rp%d, %d kali transit." % [
-			roundi(menit), g.fare, transit]
+	var angkutan: String = " Dengan angkutan umum %d menit, tarif %s, %d kali transit." % [
+			roundi(menit), Rupiah.full(g.fare), transit]
 	var pilihan: String = " Satu-satunya pilihan: angkutan umum."
 	if g.motor_cost >= 0.0:
 		var mayoritas: String = "angkutan umum" if g.share >= 0.5 else "motor"

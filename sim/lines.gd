@@ -50,6 +50,14 @@ static func open(s: GameState, mode: int, stops: PackedInt32Array) -> String:
 	return ""
 
 
+## Biaya mengganti halte trayek ini dengan `stops`. 0 jika halte tidak valid atau tanpa biaya.
+static func quote_change(s: GameState, line: GameState.Line, stops: PackedInt32Array) -> int:
+	var rencana: _Rencana = _plan(s, line.mode, stops)
+	if rencana.alasan != "":
+		return 0
+	return _change_price(line, stops.size(), rencana.path.size())
+
+
 ## Biaya operasional satu hari, termasuk perawatan rel.
 static func daily_cost(line: GameState.Line) -> int:
 	var biaya: int = line.fleet * Balance.VEHICLE_DAILY_COST[line.mode]
@@ -66,9 +74,7 @@ static func set_stops(s: GameState, id: int, stops: PackedInt32Array) -> String:
 	var rencana: _Rencana = _plan(s, line.mode, stops)
 	if rencana.alasan != "":
 		return rencana.alasan
-	# Harga lama dihitung dari data trayek, karena halte lamanya bisa saja sedang kebanjiran.
-	var biaya: int = maxi(0, _price(line.mode, stops.size(), rencana.path.size())
-			- _price(line.mode, line.stops.size(), line.path.size()))
+	var biaya: int = _change_price(line, stops.size(), rencana.path.size())
 	if biaya > 0 and biaya > s.cash:
 		return _KAS_KURANG
 	line.path = rencana.path
@@ -93,7 +99,7 @@ static func set_fleet(s: GameState, id: int, n: int) -> String:
 			return _KAS_KURANG
 		s.cash -= biaya
 	else:
-		s.cash += _refund(line.mode, -tambahan)
+		s.cash += refund(line.mode, -tambahan)
 	line.fleet = n
 	return ""
 
@@ -103,7 +109,7 @@ static func set_fare(s: GameState, id: int, rupiah: int) -> String:
 	if line == null:
 		return _TIDAK_ADA
 	if rupiah < 0 or rupiah > Balance.MAX_FARE:
-		return "Tarif harus Rp0 sampai Rp%d" % Balance.MAX_FARE
+		return "Tarif harus %s sampai %s" % [Rupiah.full(0), Rupiah.full(Balance.MAX_FARE)]
 	line.fare = rupiah
 	return ""
 
@@ -113,7 +119,7 @@ static func remove(s: GameState, id: int) -> String:
 	if line == null:
 		return _TIDAK_ADA
 	# Pendapatan dan biaya hari yang berjalan dilunasi sekarang, karena trayek tidak ikut tutup buku.
-	s.cash += _refund(line.mode, line.fleet) + line.income_today - daily_cost(line)
+	s.cash += refund(line.mode, line.fleet) + line.income_today - daily_cost(line)
 	s.lines.erase(line)
 	_forget(s, id)
 	if line.mode == GameState.Mode.ANGKOT:
@@ -143,7 +149,7 @@ static func _plan(s: GameState, mode: int, stops: PackedInt32Array) -> _Rencana:
 	rencana.alasan = _check_stops(s, mode, stops)
 	if rencana.alasan != "":
 		return rencana
-	rencana.path = _route(s, mode, stops)
+	rencana.path = route(s, mode, stops)
 	# Hanya rute jalan yang bisa kosong. Rel selalu tersambung.
 	if rencana.path.is_empty():
 		rencana.alasan = "Tidak ada jalan yang menghubungkan halte"
@@ -171,8 +177,9 @@ static func _check_stops(s: GameState, mode: int, stops: PackedInt32Array) -> St
 	return ""
 
 
-## Petak yang dilalui trayek, atau kosong jika ada ruas tanpa rute. Halte harus di dalam peta.
-static func _route(s: GameState, mode: int, stops: PackedInt32Array) -> PackedInt32Array:
+## Petak yang dilalui trayek, atau kosong jika ada ruas tanpa rute. Butuh minimal satu halte dan
+## semua halte di dalam peta.
+static func route(s: GameState, mode: int, stops: PackedInt32Array) -> PackedInt32Array:
 	var rute := PackedInt32Array([stops[0]])
 	var net: AStar2D = null if mode == GameState.Mode.KERETA else Roads.build(s)
 	for i: int in range(1, stops.size()):
@@ -204,7 +211,15 @@ static func _price(mode: int, stop_count: int, path_size: int) -> int:
 	return stop_count * Balance.STOP_PRICE[mode] + rel + Balance.VEHICLE_PRICE[mode]
 
 
-static func _refund(mode: int, vehicles: int) -> int:
+## Selisih harga yang harus dibayar. Harga lama dihitung dari data trayek, karena halte lamanya
+## bisa saja sedang kebanjiran.
+static func _change_price(line: GameState.Line, stop_count: int, path_size: int) -> int:
+	return maxi(0, _price(line.mode, stop_count, path_size)
+			- _price(line.mode, line.stops.size(), line.path.size()))
+
+
+## Uang yang kembali jika `vehicles` kendaraan dijual.
+static func refund(mode: int, vehicles: int) -> int:
 	@warning_ignore("integer_division")
 	return vehicles * Balance.VEHICLE_PRICE[mode] * Balance.VEHICLE_REFUND_PERCENT / 100
 

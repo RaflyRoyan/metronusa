@@ -1,17 +1,102 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://ui/main.gd" id="main"]
+[ext_resource type="Script" path="res://ui/map_view.gd" id="map_view"]
+[ext_resource type="Script" path="res://ui/map_touch.gd" id="map_touch"]
+[ext_resource type="Script" path="res://ui/top_bar.gd" id="top_bar"]
+[ext_resource type="Script" path="res://ui/status_strip.gd" id="status_strip"]
+[ext_resource type="Script" path="res://ui/tool_bar.gd" id="tool_bar"]
+[ext_resource type="Script" path="res://ui/layer_menu.gd" id="layer_menu"]
+[ext_resource type="Script" path="res://ui/line_panel.gd" id="line_panel"]
+[ext_resource type="Script" path="res://ui/zone_panel.gd" id="zone_panel"]
+[ext_resource type="Script" path="res://ui/draft_bar.gd" id="draft_bar"]
+[ext_resource type="Script" path="res://ui/hint.gd" id="hint"]
+[ext_resource type="Script" path="res://ui/toast.gd" id="toast"]
+[ext_resource type="Script" path="res://ui/dialogs.gd" id="dialogs"]
+[ext_resource type="Script" path="res://ui/start_screen.gd" id="start_screen"]
+[ext_resource type="Script" path="res://ui/commands.gd" id="commands"]
+
 [node name="Main" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+script = ExtResource("main")
 
-[node name="Judul" type="Label" parent="."]
+[node name="Peta" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-text = "Metronusa"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 72
+script = ExtResource("map_view")
+
+[node name="Sentuhan" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("map_touch")
+
+[node name="Bingkai" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Status" type="HFlowContainer" parent="Bingkai"]
+layout_mode = 0
+script = ExtResource("status_strip")
+
+[node name="Lapisan" type="VBoxContainer" parent="Bingkai"]
+layout_mode = 0
+script = ExtResource("layer_menu")
+
+[node name="Alat" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+script = ExtResource("tool_bar")
+
+[node name="BilahAtas" type="Control" parent="Bingkai"]
+layout_mode = 0
+script = ExtResource("top_bar")
+
+[node name="PanelTrayek" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+visible = false
+script = ExtResource("line_panel")
+
+[node name="PanelZona" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+visible = false
+script = ExtResource("zone_panel")
+
+[node name="BilahGambar" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+visible = false
+script = ExtResource("draft_bar")
+
+[node name="Petunjuk" type="Control" parent="Bingkai"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("hint")
+
+[node name="Pesan" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+script = ExtResource("toast")
+
+[node name="LayarAwal" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("start_screen")
+
+[node name="Kartu" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("dialogs")
+
+[node name="Perintah" type="Node" parent="."]
+script = ExtResource("commands")
