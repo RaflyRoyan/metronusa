@@ -23,8 +23,12 @@ class Line:
 	var fleet: int
 	var fare: int
 	var opened_day: int
+	## riders, income, dan cost milik hari terakhir yang sudah selesai.
 	var riders: int
 	var income: int
+	## Hitungan hari yang sedang berjalan.
+	var riders_today: int
+	var income_today: int
 	var cost: int
 
 
@@ -63,7 +67,13 @@ var road_load: PackedFloat64Array
 var events: Array[Event]
 ## Maksimal 30 hari.
 var share_history: PackedFloat64Array
+## Kecepatan periode terakhir.
 var avg_speed: float
+## Hitungan hari yang sedang berjalan: perjalanan naik angkutan umum, semua perjalanan, dan
+## jumlah kecepatan tiap periode.
+var transit_trips_today: float
+var trips_today: float
+var speed_today: float
 var negative_days: int
 var jam_days: int
 var result: Result = Result.MAIN

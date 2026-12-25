@@ -212,7 +212,7 @@ func test_harus_naik_trayek() -> void:
 	var s := _baru()
 	_buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var t := _cari(s, _petak(4, 13), _petak(4, 15))
-	check(t == null or (t.lines.size() > 0 and t.ride > 0.0), "rute tanpa naik trayek tidak boleh")
+	check(t == null, "rute tanpa naik trayek tidak boleh")
 
 
 ## Biaya termurah dengan mencoba semua rangkaian sampai 3 kali naik.
@@ -268,17 +268,26 @@ func test_sama_dengan_coba_semua() -> void:
 	var acak := RandomNumberGenerator.new()
 	acak.seed = 11
 	var ketemu := [0, 0, 0]
+	# Halte angkot dan bus harus di jalan, di daerah yang sama dengan halte kereta.
+	var jalan: Array[int] = []
+	var kota_awal := Game.create(7)
+	for y: int in 18:
+		for x: int in 18:
+			if kota_awal.road[_petak(x, y)] == 1:
+				jalan.append(_petak(x, y))
 	for kota: int in 4:
 		var s := _baru()
 		for tile: int in s.road_load.size():
 			s.road_load[tile] = acak.randf_range(0.0, 300.0)
 		for i: int in 5:
+			var mode: int = [KERETA, ANGKOT, BUS][(kota + i) % 3]
 			var halte: Array = []
 			while halte.size() < 4:
-				var tile := _petak(acak.randi_range(0, 5) * 3, acak.randi_range(0, 5) * 3)
+				var tile: int = _petak(acak.randi_range(0, 5) * 3, acak.randi_range(0, 5) * 3) if mode == KERETA \
+						else jalan[acak.randi_range(0, jalan.size() - 1)]
 				if halte.is_empty() or halte.back() != tile:
 					halte.append(tile)
-			var line := _buka(s, KERETA, halte)
+			var line := _buka(s, mode, halte)
 			Lines.set_fleet(s, line.id, acak.randi_range(1, 20))
 			Lines.set_fare(s, line.id, acak.randi_range(0, 8000))
 		var net := Transit.build(s)

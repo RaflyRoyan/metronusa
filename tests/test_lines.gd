@@ -61,7 +61,8 @@ func test_permainan_baru() -> void:
 	check(s.day == 0 and s.period == 0, "mulai hari 0 periode 0")
 	check(s.avg_speed == 1.0, "kecepatan awal 1,0")
 	check(s.result == GameState.Result.MAIN, "status harus MAIN")
-	check(s.lines.is_empty() and s.groups.is_empty() and s.events.is_empty(), "belum ada trayek, kelompok, kejadian")
+	check(s.lines.is_empty() and s.events.is_empty(), "belum ada trayek, kejadian")
+	check(not s.groups.is_empty(), "kelompok warga harus sudah dibentuk")
 	check(s.road.size() == 1024 and not s.zones.is_empty(), "kota harus terisi")
 
 
@@ -283,5 +284,8 @@ func test_bisa_diulang() -> void:
 		hasil.append([_cuplik(s), s.rng, s.day, s.period, s.road.duplicate(), s.low.duplicate(),
 				s.road_load.duplicate(), s.zones.map(func(z: GameState.Zone) -> Array:
 					return [z.id, z.tile, z.kind, z.size]),
-				s.events.size(), s.avg_speed, s.result])
+				s.events.size(), s.avg_speed, s.result, s.share_history.duplicate(), s.negative_days, s.jam_days,
+				s.transit_trips_today, s.trips_today, s.speed_today,
+				s.lines.map(func(l: GameState.Line) -> Array:
+					return [l.riders, l.income, l.cost, l.riders_today, l.income_today])])
 	check(hasil[0] == hasil[1], "dua permainan harus sama")
