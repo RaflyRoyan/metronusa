@@ -18,7 +18,7 @@
 - Peta 32x32 petak. Petak = `y * 32 + x`. Satu tahun = 12 bulan x 30 hari. Batas permainan 10 tahun = 3600 hari.
 - Semua teks yang dilihat pemain berbahasa Indonesia. Uang disimpan sebagai `int` rupiah.
 - Semua angka keseimbangan ada di `sim/balance.gd`.
-- Tombol minimal 48 dp dan berada di dalam area aman layar.
+- Tombol minimal 48 dp (96 satuan kanvas) dan berada di dalam area aman layar.
 - Semua variabel, parameter, dan nilai kembali diberi tipe.
 - Tes: `bash tests/run.sh`, atau `bash tests/run.sh test_x.gd` untuk satu berkas. Harapan lulus: `N passed, 0 failed`.
 - Pesan commit diakhiri `Co-Authored-By: WOZCODE <contact@withwoz.com>`.
@@ -56,7 +56,7 @@ Berkas `sim/` selain `game_state.gd` berisi fungsi `static` dengan `class_name` 
 **Files:** Create `sim/balance.gd`, `sim/game_state.gd`, `sim/rng.gd`, `sim/city.gd`. Test `tests/test_city.gd`. Delete `tests/test_setup.gd` hanya jika kedua tesnya dipindah ke `tests/test_main.gd`.
 
 **Interfaces:**
-- Produces: kelas di bawah, `Rng.next(s: GameState) -> float` dalam rentang [0,1), `CityMap.create(s: GameState) -> void`, `CityMap.grow(s: GameState) -> void`.
+- Produces: kelas di bawah, `Rng.next(s: GameState) -> float` dalam rentang [0,1), `CityMap.create(s: GameState) -> void`, `CityMap.grow(s: GameState) -> void`, `CityMap.road_next_to(s: GameState, tile: int) -> int` (jalan terbuka di sebelah petak zona, `-1` jika semua tertutup banjir).
 
 ```gdscript
 class_name GameState extends RefCounted
@@ -75,7 +75,7 @@ class Event: # kind: EventKind, start_day: int, end_day: int, tiles: PackedInt32
 var rng: int; var day: int; var period: int; var cash: int
 var road: PackedByteArray; var low: PackedByteArray; var bus_lane: PackedByteArray
 var zones: Array[Zone]; var lines: Array[Line]; var next_line_id: int
-var groups: Array[Group]; var load: PackedFloat64Array; var events: Array[Event]
+var groups: Array[Group]; var road_load: PackedFloat64Array; var events: Array[Event]
 var share_history: PackedFloat64Array # maksimal 30 hari
 var avg_speed: float; var negative_days: int; var jam_days: int; var result: Result
 ```
@@ -98,7 +98,7 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
 **Interfaces (class_name `Roads`):**
 - `tile_minutes(s: GameState, tile: int, mode: int) -> float` (`Roads.MOTOR = -1` atau `GameState.Mode`)
 - `build(s: GameState) -> AStar2D` (jaringan jalan motor saat ini)
-- `path(net: AStar2D, from: int, to: int) -> PackedInt32Array` (kosong jika tidak terjangkau)
+- `path(net: AStar2D, from: int, to: int) -> PackedInt32Array` (antar petak jalan, kosong jika tidak terjangkau)
 - `average_speed(s: GameState) -> float` (0 sampai 1, tertimbang beban, 1 jika tanpa beban)
 - `is_closed(s: GameState, tile: int) -> bool` (ada di kejadian `BANJIR` yang aktif)
 
@@ -116,7 +116,7 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
 **Files:** Create `sim/game.gd`, `sim/lines.gd`. Test `tests/test_lines.gd`.
 
 **Interfaces:**
-- `Game.create(seed: int) -> GameState`
+- `Game.create(game_seed: int) -> GameState`
 - Class `Lines`, semua perintah mengembalikan `String` kosong jika berhasil atau alasan penolakan:
   `open(s, mode: int, stops: PackedInt32Array)`, `set_stops(s, id: int, stops: PackedInt32Array)`, `set_fleet(s, id: int, n: int)`, `set_fare(s, id: int, rupiah: int)`, `remove(s, id: int)`, `set_bus_lane(s, tiles: PackedInt32Array, on: bool)`
 - `Lines.quote(s, mode: int, stops: PackedInt32Array) -> int`
@@ -160,7 +160,7 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
 
 **Interfaces:**
 - `Demand.build_groups(s: GameState) -> void` (maksimal 120 kelompok)
-- `Demand.assign(s: GameState) -> void` (memperbarui `groups`, `load`, `avg_speed`, `riders`, dan `income`)
+- `Demand.assign(s: GameState) -> void` (memperbarui `groups`, `road_load`, `avg_speed`, `riders`, dan `income`)
 - `Demand.share(s: GameState) -> float` (rata-rata `share_history`)
 - `Demand.explain(s: GameState, g: GameState.Group) -> String`
 - `Game.step(s: GameState) -> void` (satu periode, diam jika `result != MAIN`)
@@ -189,7 +189,7 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
 
 - [ ] **Step 1:** Tulis tes yang gagal:
   - `test_banjir`: hanya terjadi pada bulan 11, 12, 1, dan 2, menutup jalan rendah selama 3 hari, lalu terbuka lagi.
-  - `test_kota_terputus`: menutup semua jalan di sekitar satu zona lalu menjalankan 40 langkah tidak menghasilkan `NAN` di `load` atau `avg_speed`. Kelompok yang terputus punya `motor_cost == -1.0`.
+  - `test_kota_terputus`: menutup semua jalan di sekitar satu zona lalu menjalankan 40 langkah tidak menghasilkan `NAN` di `road_load` atau `avg_speed`. Kelompok yang terputus punya `motor_cost == -1.0`.
   - `test_konser`: perjalanan ke zona tujuan menjadi 4x selama 1 hari.
   - `test_mudik`: pada bulan 4 tiap tahun selama 7 hari. Perjalanan ke kantor dan sekolah menjadi 0,3x, ke pasar 2x.
   - `test_demo`: menghapus angkot, atau membuka bus/kereta yang melayani 50% atau lebih halte sebuah angkot, menghentikan semua angkot selama 3 hari. Di bawah 50% tidak memicu demo.
@@ -213,9 +213,12 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
 
 ### Task 8: Tampilan yang bisa dimainkan
 
+**Wajib:** panggil skill `ui-ux-pro-max:ui-ux-pro-max` sebelum menulis kode tampilan, atas permintaan pengguna. Catat keputusan warna, huruf, dan interaksi yang diambil darinya di laporan. Tampilan harus bagus dan nyaman dimainkan, bukan sekadar berfungsi.
+
 **Files:** Create `ui/main.gd`, `ui/clock.gd`, `ui/map_view.gd`, `ui/map_touch.gd`, `ui/line_tool.gd`, `ui/top_bar.gd`, `ui/tool_bar.gd`, `ui/line_panel.gd`, `ui/dialogs.gd`, `ui/theme.gd`. Modify `ui/main.tscn`. Test `tests/test_clock.gd`, `tests/test_line_tool.gd`, `tests/test_main.gd`.
 
 **Interfaces:**
+- `CityMap.road_next_to(s: GameState, tile: int) -> int` dari Task 1.
 - `Clock.advance(delta: float, speed: int) -> int` (jumlah langkah, sisa waktu disimpan di objek)
 - `LineTool`: `mode: int`, `stops: PackedInt32Array`, `tap(s: GameState, tile: int) -> bool`, `undo() -> void`, `cancel() -> void`, `confirm(s: GameState) -> String`
 
@@ -225,7 +228,7 @@ Biaya yang tidak tersedia bernilai `-1.0`. Zona yang tidak ada bernilai `-1`.
   - `test_urungkan`: `undo` menghapus halte terakhir, dan aman saat kosong.
   - `test_tinggalkan_aplikasi`: `NOTIFICATION_APPLICATION_PAUSED` menyimpan permainan dan mengatur kecepatan ke 0.
   - `test_simpanan_rusak`: layar awal hanya menawarkan `Permainan baru`.
-  - `test_ukuran_tombol`: pada 1280x720 dan 1600x720, semua tombol yang terlihat minimal 72x72 satuan kanvas dan berada di dalam layar.
+  - `test_ukuran_tombol`: pada 1280x720 dan 1600x720, semua tombol yang terlihat minimal 96x96 satuan kanvas (48 dp pada HP setinggi 360 dp) dan berada di dalam layar.
 - [ ] **Step 2:** Jalankan tes (harapan: gagal), implementasikan `clock.gd` dan `line_tool.gd`.
 - [ ] **Step 3:** Buat peta: geser satu jari, zoom dua jari, warna berbeda untuk tiap zona dan trayek, dan kendaraan hiasan di sepanjang `path`. Lapisan: `Kemacetan`, `Permintaan`, `Kepadatan halte`. Gambar ulang jalan dan zona hanya saat berubah.
 - [ ] **Step 4:** Buat bilah atas, alat kiri, dan panel kanan sesuai sketsa di spec. Saat menggambar trayek, tampilkan biaya `quote` serta tombol `Buka trayek`, `Urungkan`, dan `Batal`. Alasan penolakan tampil sebagai pesan singkat. Panel trayek memuat armada, tarif, penumpang, untung/rugi, `Ubah halte`, dan `Hapus trayek`.
