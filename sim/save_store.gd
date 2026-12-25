@@ -116,10 +116,13 @@ static func from_text(text: String) -> GameState:
 static func save(s: GameState, path: String = DEFAULT_PATH) -> bool:
 	var sementara: String = path + ".tmp"
 	var cadangan: String = path + ".bak"
+	var text: String = to_text(s)
+	# Keadaan yang tidak bisa dimuat lagi tidak boleh menggantikan simpanan yang baik.
+	if from_text(text) == null:
+		return false
 	var file := FileAccess.open(sementara, FileAccess.WRITE)
 	if file == null:
 		return false
-	var text: String = to_text(s)
 	file.store_string(text)
 	file.close()
 	# FileAccess tidak melaporkan kegagalan menulis ke disk, jadi isinya dibaca ulang.

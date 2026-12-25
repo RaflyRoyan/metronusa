@@ -222,6 +222,21 @@ func test_cadangan() -> void:
 	_bersihkan()
 
 
+func test_simpanan_tidak_bisa_dimuat() -> void:
+	_bersihkan()
+	var s := Game.create(7)
+	check(SaveStore.save(s, BERKAS), "simpan 1")
+	s.cash = 111
+	check(SaveStore.save(s, BERKAS), "simpan 2")
+	s.avg_speed = NAN
+	check(not SaveStore.save(s, BERKAS), "keadaan tidak sah harus ditolak")
+	check(SaveStore.load_game(BERKAS).cash == 111, "berkas utama utuh")
+	check(SaveStore.from_text(FileAccess.get_file_as_string(BERKAS + ".bak")).cash
+			== Balance.START_CASH, "cadangan utuh")
+	check(not FileAccess.file_exists(BERKAS + ".tmp"), "tidak ada berkas sementara")
+	_bersihkan()
+
+
 func test_gagal_menulis() -> void:
 	_bersihkan()
 	var s := Game.create(7)
