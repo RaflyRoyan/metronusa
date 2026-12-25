@@ -85,6 +85,8 @@ func test_transit() -> void:
 	var s := _baru()
 	var datar := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var tegak := _buka(s, BUS, [_petak(14, 14), _petak(14, 24)])
+	# Bus melayani separuh halte angkot sehingga memicu demo, yang tidak diuji di sini.
+	s.events.clear()
 	var t := _cari(s, _petak(4, 14), _petak(14, 24))
 	check(t != null, "rute harus ada")
 	if t == null:

@@ -164,8 +164,15 @@ func test_kapasitas_tidak_bergantung_urutan() -> void:
 		# Hari lain supaya giliran hitung ulang tidak mengubah rute di antara kedua urutan.
 		for g: GameState.Group in s.groups:
 			g.trips *= 10.0
+		var kapasitas: Array = s.lines.map(func(l: GameState.Line) -> int:
+			return floori(2.0 * Balance.PERIOD_MINUTES / Transit.headway(s, l)
+					* Balance.VEHICLE_CAPACITY[l.mode]))
 		Demand.assign(s)
 		hasil.append(s.lines.map(func(l: GameState.Line) -> int: return l.riders_today))
+		# Trayek dengan rasio terkecil harus terisi penuh.
+		check(range(s.lines.size()).any(func(i: int) -> bool:
+			return absi(s.lines[i].riders_today - kapasitas[i]) <= 1),
+				"kapasitas harus membatasi: %s dari %s" % [hasil.back(), kapasitas])
 	check(hasil[0] == hasil[1], "urutan kelompok tidak boleh berpengaruh: %s" % [hasil])
 
 
@@ -301,3 +308,63 @@ func test_penjelasan_setelah_tarif_berubah() -> void:
 	for line: GameState.Line in s.lines:
 		Lines.set_fare(s, line.id, 50000)
 	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
+
+
+func test_porsi_bergeser_bertahap() -> void:
+	var s := _baru()
+	_jaringan(s, ANGKOT, 10)
+	Demand.assign(s)
+	for g: GameState.Group in s.groups:
+		g.share = 0.0
+	Demand.assign(s)
+	var diperiksa := 0
+	for g: GameState.Group in s.groups:
+		if g.transit_cost < 0.0 or g.motor_cost < 0.0:
+			continue
+		var target := 1.0 / (1.0 + exp((g.transit_cost - g.motor_cost) / Balance.CHOICE_SCALE))
+		check(is_equal_approx(g.share, 0.2 * target), "porsi %f, target %f" % [g.share, target])
+		diperiksa += 1
+	check(diperiksa > 0, "harus ada kelompok dengan dua pilihan")
+
+
+func test_hitung_ulang_bergiliran() -> void:
+	var s := _baru()
+	s.day = 1
+	s.period = 2
+	for g: GameState.Group in s.groups:
+		g.motor_cost = 12345.0
+	Demand.assign(s)
+	for i: int in s.groups.size():
+		var dihitung: bool = s.groups[i].motor_cost != 12345.0
+		check(dihitung == (i % 4 == 3), "kelompok %d dihitung ulang: %s" % [i, dihitung])
+
+
+func test_penjelasan_tanpa_jalan_motor() -> void:
+	var s := _baru()
+	var g: GameState.Group = s.groups[0]
+	g.motor_cost = -1.0
+	g.transit_cost = 30.0
+	g.share = 0.2
+	var teks := Demand.explain(s, g)
+	check(not teks.contains("memilih motor"), teks)
+	check(teks.contains("Satu-satunya pilihan: angkutan umum"), teks)
+
+
+func test_penjelasan_kendaraan_penuh() -> void:
+	var s := _baru()
+	_jaringan(s, ANGKOT, 1)
+	Demand.assign(s)
+	for g: GameState.Group in s.groups:
+		g.share = 1.0
+		g.trips *= 10.0
+	Demand.assign(s)
+	var penuh := s.groups.filter(func(g: GameState.Group) -> bool:
+		return g.transit_cost >= 0.0 and Demand.explain(s, g).contains("Kendaraan penuh"))
+	check(not penuh.is_empty(), "harus ada yang diberi tahu kendaraan penuh")
+	for line: GameState.Line in s.lines:
+		Lines.set_fleet(s, line.id, 50)
+	for g: GameState.Group in s.groups:
+		g.trips /= 1000.0
+	Demand.assign(s)
+	for g: GameState.Group in s.groups:
+		check(not Demand.explain(s, g).contains("Kendaraan penuh"), Demand.explain(s, g))

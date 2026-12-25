@@ -234,7 +234,8 @@ func test_hapus_trayek() -> void:
 	var kas := s.cash
 	check(Lines.remove(s, id) == "", "hapus")
 	check(s.lines.is_empty() and Lines.find(s, id) == null, "trayek harus hilang")
-	check(s.cash == kas + 3 * Balance.VEHICLE_PRICE[ANGKOT] / 2, "pengembalian armada salah")
+	check(s.cash == kas + 3 * Balance.VEHICLE_PRICE[ANGKOT] / 2 - 3 * Balance.VEHICLE_DAILY_COST[ANGKOT],
+			"pengembalian armada dikurangi biaya hari berjalan salah")
 	Lines.open(s, ANGKOT, PackedInt32Array([A, B]))
 	check(s.lines[0].id != id, "id lama tidak boleh dipakai lagi")
 

@@ -43,6 +43,9 @@ class Group:
 	var fare: int
 	var lines: PackedInt32Array
 	var motor_path: PackedInt32Array
+	## Bagian peminat angkutan umum yang terangkut pada periode terakhir. Di bawah 1 berarti
+	## kendaraan penuh.
+	var carried: float = 1.0
 
 
 class Event:

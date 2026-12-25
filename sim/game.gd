@@ -40,9 +40,7 @@ static func end_day(s: GameState) -> void:
 	for line: GameState.Line in s.lines:
 		line.riders = line.riders_today
 		line.income = line.income_today
-		line.cost = line.fleet * Balance.VEHICLE_DAILY_COST[line.mode]
-		if line.mode == GameState.Mode.KERETA:
-			line.cost += line.path.size() * Balance.RAIL_UPKEEP_PER_TILE
+		line.cost = Lines.daily_cost(line)
 		s.cash += line.income - line.cost
 		line.riders_today = 0
 		line.income_today = 0
@@ -57,6 +55,8 @@ static func end_day(s: GameState) -> void:
 		s.cash += Balance.MONTHLY_SUBSIDY
 		CityMap.grow(s)
 		Demand.build_groups(s)
+	# Awal hari baru.
+	Events.roll(s)
 
 	s.negative_days = s.negative_days + 1 if s.cash < 0 else 0
 	s.jam_days = s.jam_days + 1 if kecepatan < Balance.JAM_SPEED else 0

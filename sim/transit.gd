@@ -210,6 +210,8 @@ static func headway(s: GameState, line: GameState.Line) -> float:
 static func is_running(s: GameState, line: GameState.Line) -> bool:
 	if line.fleet <= 0:
 		return false
+	if line.mode == GameState.Mode.ANGKOT and Events.is_active(s, GameState.EventKind.DEMO):
+		return false
 	if line.mode == GameState.Mode.KERETA:
 		return true
 	for tile: int in line.path:

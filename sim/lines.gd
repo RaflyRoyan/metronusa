@@ -45,7 +45,17 @@ static func open(s: GameState, mode: int, stops: PackedInt32Array) -> String:
 	s.next_line_id += 1
 	s.lines.append(line)
 	s.cash -= biaya
+	if Events.triggers_demo(s, mode, stops):
+		Events.start(s, GameState.EventKind.DEMO)
 	return ""
+
+
+## Biaya operasional satu hari, termasuk perawatan rel.
+static func daily_cost(line: GameState.Line) -> int:
+	var biaya: int = line.fleet * Balance.VEHICLE_DAILY_COST[line.mode]
+	if line.mode == GameState.Mode.KERETA:
+		biaya += line.path.size() * Balance.RAIL_UPKEEP_PER_TILE
+	return biaya
 
 
 ## Hanya selisih harga yang positif yang dibayar, tanpa pengembalian.
@@ -65,6 +75,8 @@ static func set_stops(s: GameState, id: int, stops: PackedInt32Array) -> String:
 	line.stops = stops.duplicate()
 	s.cash -= biaya
 	_forget(s, id)
+	if Events.triggers_demo(s, line.mode, stops):
+		Events.start(s, GameState.EventKind.DEMO)
 	return ""
 
 
@@ -100,9 +112,12 @@ static func remove(s: GameState, id: int) -> String:
 	var line: GameState.Line = find(s, id)
 	if line == null:
 		return _TIDAK_ADA
-	s.cash += _refund(line.mode, line.fleet)
+	# Pendapatan dan biaya hari yang berjalan dilunasi sekarang, karena trayek tidak ikut tutup buku.
+	s.cash += _refund(line.mode, line.fleet) + line.income_today - daily_cost(line)
 	s.lines.erase(line)
 	_forget(s, id)
+	if line.mode == GameState.Mode.ANGKOT:
+		Events.start(s, GameState.EventKind.DEMO)
 	return ""
 
 

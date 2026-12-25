@@ -47,6 +47,11 @@ static func build_groups(s: GameState) -> void:
 			g.share = maxf(0.0, _target(g))
 
 
+## Menghitung ulang rute semua kelompok, saat jalan tutup atau terbuka lagi.
+static func refresh_all(s: GameState) -> void:
+	_refresh(s, s.groups)
+
+
 ## Satu periode: hitung ulang rute bergiliran, geser pilihan warga, angkut penumpang,
 ## lalu tulis beban jalan.
 static func assign(s: GameState) -> void:
@@ -69,16 +74,19 @@ static func assign(s: GameState) -> void:
 
 	# Permintaan dihitung per trayek dulu, supaya hasilnya tidak bergantung urutan kelompok.
 	var porsi_periode: float = Balance.PERIOD_SHARE[s.period]
+	var orang := PackedFloat64Array()
+	orang.resize(s.groups.size())
 	var minat := PackedFloat64Array()
 	minat.resize(s.groups.size())
 	var permintaan := {}
 	for i: int in s.groups.size():
 		var g: GameState.Group = s.groups[i]
+		orang[i] = g.trips * porsi_periode * Events.trip_factor(s, g)
 		if g.transit_cost < 0.0:
 			g.share = 0.0
 			continue
 		g.share += Balance.SHARE_ADJUST * (_target(g) - g.share)
-		minat[i] = g.trips * porsi_periode * g.share
+		minat[i] = orang[i] * g.share
 		for id: int in g.lines:
 			permintaan[id] = permintaan.get(id, 0.0) + minat[i]
 
@@ -100,18 +108,19 @@ static func assign(s: GameState) -> void:
 		var g: GameState.Group = s.groups[i]
 		if g.motor_cost < 0.0 and g.transit_cost < 0.0:
 			continue
-		var orang: float = g.trips * porsi_periode
 		var bagian: float = 1.0
 		for id: int in g.lines:
 			bagian = minf(bagian, rasio[id])
+		g.carried = bagian
 		var terangkut: float = minat[i] * bagian
 		for id: int in g.lines:
 			naik[id] = naik.get(id, 0.0) + terangkut
-		s.trips_today += orang
+		s.trips_today += orang[i]
 		s.transit_trips_today += terangkut
-		# Tanpa rute motor, yang tidak terangkut batal bepergian.
+		# Tanpa rute motor, yang tidak terangkut tetap dihitung di trips_today sebagai
+		# permintaan yang tidak terlayani.
 		for tile: int in g.motor_path:
-			beban[tile] += orang - terangkut
+			beban[tile] += orang[i] - terangkut
 
 	for id: int in naik:
 		var line: GameState.Line = jalan[id]
@@ -160,9 +169,14 @@ static func explain(s: GameState, g: GameState.Group) -> String:
 			- transit * Balance.TRANSFER_PENALTY
 	var angkutan: String = " Dengan angkutan umum %d menit, tarif Rp%d, %d kali transit." % [
 			roundi(menit), g.fare, transit]
-	var mayoritas: String = "angkutan umum" if g.share >= 0.5 else "motor"
-	var persen: int = roundi(100.0 * maxf(g.share, 1.0 - g.share))
-	return judul + motor + angkutan + " Mayoritas memilih %s (%d%%)." % [mayoritas, persen]
+	var pilihan: String = " Satu-satunya pilihan: angkutan umum."
+	if g.motor_cost >= 0.0:
+		var mayoritas: String = "angkutan umum" if g.share >= 0.5 else "motor"
+		var persen: int = roundi(100.0 * maxf(g.share, 1.0 - g.share))
+		pilihan = " Mayoritas memilih %s (%d%%)." % [mayoritas, persen]
+	if g.carried < 1.0:
+		pilihan += " Kendaraan penuh, sebagian peminat tidak terangkut."
+	return judul + motor + angkutan + pilihan
 
 
 ## Porsi angkutan umum yang dituju, atau -1 jika tidak ada rute angkutan umum.

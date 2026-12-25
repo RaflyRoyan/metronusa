@@ -92,3 +92,25 @@ const BANKRUPT_DAYS := 30
 const JAM_SPEED := 0.15
 const JAM_DAYS := 30
 const MAX_DAYS := 3600
+
+## Banjir dan konser acak tidak muncul sebelum hari ke sekian.
+const EVENT_GRACE_DAYS := 30
+## Bulan musim hujan, peluang banjir per hari di bulan itu, dan lamanya.
+const FLOOD_MONTHS: Array[int] = [11, 12, 1, 2]
+const FLOOD_CHANCE := 0.03
+const FLOOD_DAYS := 3
+## Peluang konser per hari, lamanya, dan pengali perjalanan ke zona konser.
+const CONCERT_CHANCE := 0.02
+const CONCERT_DAYS := 1
+const CONCERT_TRIPS := 4.0
+## Mudik dimulai tanggal 1 bulan ini tiap tahun.
+const MUDIK_MONTH := 4
+const MUDIK_DAYS := 7
+## Pengali perjalanan saat mudik: ke kantor dan sekolah, lalu ke pasar.
+const MUDIK_WORK_TRIPS := 0.3
+const MUDIK_MARKET_TRIPS := 2.0
+## Demo sopir angkot dipicu trayek baru yang melayani sekian bagian halte sebuah angkot.
+## Halte angkot terlayani jika ada halte baru dalam jarak DEMO_STOP_DISTANCE petak.
+const DEMO_DAYS := 3
+const DEMO_STOP_SHARE := 0.5
+const DEMO_STOP_DISTANCE := 2
