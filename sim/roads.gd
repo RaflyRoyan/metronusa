@@ -68,5 +68,4 @@ static func average_speed(s: GameState) -> float:
 ## Benar jika petak ada di kejadian banjir yang sedang aktif.
 static func is_closed(s: GameState, tile: int) -> bool:
 	return s.events.any(func(e: GameState.Event) -> bool:
-		return e.kind == GameState.EventKind.BANJIR and e.start_day <= s.day \
-				and s.day < e.end_day and e.tiles.has(tile))
+		return e.kind == GameState.EventKind.BANJIR and e.berlaku(s.day) and e.tiles.has(tile))

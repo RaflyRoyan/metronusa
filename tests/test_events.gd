@@ -153,8 +153,13 @@ func test_mudik() -> void:
 		check(_aktif(s, MUDIK).size() == 1, "hari ke-7 masih mudik")
 		Game.end_day(s)
 		check(_aktif(s, MUDIK).is_empty(), "mudik 7 hari")
+	var s := _baru()
+	var total := 0.0
+	for g: GameState.Group in s.groups:
+		var faktor := 2.0 if s.zones[g.to].kind == GameState.ZoneKind.PASAR else 0.3
+		total += faktor * g.trips * Balance.PERIOD_SHARE[0]
 	var p := _perjalanan(MUDIK)
-	check(p[0] != p[1], "perjalanan harus berubah")
+	check(is_equal_approx(p[1], total), "perjalanan mudik: %s, harapan %f" % [p, total])
 
 
 func test_faktor_dikalikan() -> void:

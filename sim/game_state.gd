@@ -56,6 +56,9 @@ class Event:
 	var tiles: PackedInt32Array
 	var zone: int = -1
 
+	func berlaku(day: int) -> bool:
+		return start_day <= day and day < end_day
+
 
 var rng: int
 var day: int

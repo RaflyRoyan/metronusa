@@ -53,14 +53,14 @@ static func start(s: GameState, kind: int, zone: int = -1) -> void:
 
 
 static func is_active(s: GameState, kind: int) -> bool:
-	return s.events.any(func(e: GameState.Event) -> bool: return e.kind == kind and _berlaku(s, e))
+	return s.events.any(func(e: GameState.Event) -> bool: return e.kind == kind and e.berlaku(s.day))
 
 
 ## Pengali perjalanan kelompok ini pada periode sekarang. Beberapa kejadian saling dikalikan.
 static func trip_factor(s: GameState, g: GameState.Group) -> float:
 	var faktor: float = 1.0
 	for e: GameState.Event in s.events:
-		if not _berlaku(s, e):
+		if not e.berlaku(s.day):
 			continue
 		if e.kind == GameState.EventKind.KONSER and e.zone == g.to:
 			faktor *= Balance.CONCERT_TRIPS
@@ -89,10 +89,6 @@ static func triggers_demo(s: GameState, mode: int, stops: PackedInt32Array) -> b
 		if terlayani >= Balance.DEMO_STOP_SHARE * line.stops.size():
 			return true
 	return false
-
-
-static func _berlaku(s: GameState, e: GameState.Event) -> bool:
-	return e.start_day <= s.day and s.day < e.end_day
 
 
 static func _random_destination(s: GameState) -> int:
