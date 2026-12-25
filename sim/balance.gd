@@ -5,49 +5,51 @@ const MAP_SIZE := 32
 ## Ukuran awal zona, diurutkan sesuai GameState.ZoneKind (rumah, kantor, pasar, sekolah).
 const ZONE_SIZE: Array[float] = [100.0, 160.0, 120.0, 90.0]
 ## Rata-rata pertumbuhan tiap zona per bulan.
-const GROWTH_PER_MONTH := 0.005
+const GROWTH_PER_MONTH := 0.013
 ## Bagian acak pertumbuhan: tiap zona tumbuh (nilai ini + acak [0, 1)) kali rata-rata.
 const GROWTH_SPREAD_MIN := 0.5
 
 ## Menit per petak di jalan kosong. AStar2D menganggap bobot motor tidak pernah di bawah 1.
 const MOTOR_MINUTES := 1.0
-## Diurutkan sesuai GameState.Mode (angkot, bus, kereta).
-const MODE_MINUTES: Array[float] = [1.0, 1.1, 0.6]
+## Diurutkan sesuai GameState.Mode (angkot, bus, kereta). Bus paling lambat karena sering
+## berhenti, tetapi di jalur khusus lamanya tidak pernah bertambah.
+const MODE_MINUTES: Array[float] = [1.3, 2.4, 0.4]
 ## Beban per petak per periode sebelum jalan terasa macet.
-const ROAD_CAPACITY := 1050.0
+const ROAD_CAPACITY := 1100.0
 ## Sisa kapasitas motor dan angkot di petak berjalur khusus.
-const BUS_LANE_CAPACITY := 0.6
+const BUS_LANE_CAPACITY := 0.9
 ## Menit = dasar * (1 + FACTOR * (beban / kapasitas) ^ POWER), paling banyak MAX_SLOWDOWN kali dasar.
 const CONGESTION_FACTOR := 0.15
-const CONGESTION_POWER := 6.0
+const CONGESTION_POWER := 2.5
 const MAX_SLOWDOWN := 20.0
 
 ## Jarak jalan kaki dihitung Manhattan, dalam petak.
-const WALK_MINUTES := 3.0
+const WALK_MINUTES := 2.5
 ## Jarak jalan kaki terjauh dari zona ke halte, dan antarhalte saat transit.
 const MAX_STOP_WALK := 4
 const MAX_TRANSFER_WALK := 2
 const MAX_TRANSFERS := 2
 ## Menit tambahan yang dirasakan tiap kali transit.
-const TRANSFER_PENALTY := 8.0
+const TRANSFER_PENALTY := 7.0
 ## Nilai satu menit dalam rupiah, untuk mengubah tarif menjadi waktu.
 const RUPIAH_PER_MINUTE := 500.0
 
 ## Kas awal, dalam rupiah.
-const START_CASH := 20_000_000_000
+const START_CASH := 30_000_000_000
 
 ## Harga dan tarif diurutkan sesuai GameState.Mode (angkot, bus, kereta).
-const STOP_PRICE: Array[int] = [5_000_000, 25_000_000, 5_000_000_000]
-const VEHICLE_PRICE: Array[int] = [150_000_000, 450_000_000, 5_000_000_000]
+const STOP_PRICE: Array[int] = [5_000_000, 50_000_000, 4_000_000_000]
+const VEHICLE_PRICE: Array[int] = [150_000_000, 500_000_000, 14_000_000_000]
 const DEFAULT_FARE: Array[int] = [5000, 5000, 10_000]
 ## Harga rel kereta per petak.
-const RAIL_PRICE_PER_TILE := 2_000_000_000
+const RAIL_PRICE_PER_TILE := 2_500_000_000
 ## Harga jalur khusus bus per petak.
 const BUS_LANE_PRICE := 100_000_000
 
-## Membatasi daya angkut satu trayek, supaya koridor teramai tetap butuh kereta.
+## Batas per trayek. Koridor yang masih penuh bisa ditambah trayek lain, jadi yang menahan bus
+## adalah lamanya perjalanan (MODE_MINUTES), dan yang menahan kereta adalah harganya.
 const MAX_FLEET := 10
-const MAX_FARE := 15_000
+const MAX_FARE := 20_000
 ## Persen harga kendaraan yang kembali saat armada dijual.
 const VEHICLE_REFUND_PERCENT := 50
 
@@ -56,17 +58,17 @@ const MAX_GROUPS := 120
 ## Perjalanan harian per satuan ukuran zona rumah.
 const TRIPS_PER_SIZE := 78.0
 ## Jarak (petak) yang membuat daya tarik sebuah tujuan tinggal setengah.
-const DISTANCE_DECAY := 8.0
+const DISTANCE_DECAY := 18.0
 ## Bagian perjalanan harian per periode: pagi sibuk, siang, sore sibuk, malam.
-const PERIOD_SHARE: Array[float] = [0.35, 0.15, 0.35, 0.15]
+const PERIOD_SHARE: Array[float] = [0.265, 0.235, 0.265, 0.235]
 ## Lama satu periode, untuk menghitung berapa kali kendaraan lewat.
 const PERIOD_MINUTES := 120.0
 
 ## Bensin motor per petak dan parkir per perjalanan, dalam rupiah.
-const FUEL_PER_TILE := 500
-const PARKING_FEE := 5000
+const FUEL_PER_TILE := 200
+const PARKING_FEE := 7000
 ## Menit selisih biaya yang membuat warga condong kuat ke pilihan yang lebih murah.
-const CHOICE_SCALE := 6.0
+const CHOICE_SCALE := 9.0
 ## Bagian jarak ke target yang ditempuh porsi angkutan umum tiap langkah.
 const SHARE_ADJUST := 0.2
 ## Jumlah giliran: tiap langkah hanya 1/REFRESH_SLOTS kelompok yang menghitung ulang rute.
@@ -74,13 +76,13 @@ const REFRESH_SLOTS := 4
 
 ## Penumpang per kendaraan dan beban jalan tiap kali lewat (setara motor), diurutkan sesuai
 ## GameState.Mode (angkot, bus, kereta).
-const VEHICLE_CAPACITY: Array[int] = [16, 35, 300]
+const VEHICLE_CAPACITY: Array[int] = [16, 35, 450]
 const VEHICLE_ROAD_USE: Array[float] = [3.0, 6.0, 0.0]
 ## Biaya operasional per kendaraan per hari, diurutkan sesuai GameState.Mode.
-const VEHICLE_DAILY_COST: Array[int] = [300_000, 900_000, 28_000_000]
+const VEHICLE_DAILY_COST: Array[int] = [300_000, 1_400_000, 10_000_000]
 ## Perawatan rel kereta per petak per hari.
-const RAIL_UPKEEP_PER_TILE := 4_000_000
-const MONTHLY_SUBSIDY := 750_000_000
+const RAIL_UPKEEP_PER_TILE := 3_000_000
+const MONTHLY_SUBSIDY := 250_000_000
 
 const DAYS_PER_MONTH := 30
 const PERIODS_PER_DAY := 4

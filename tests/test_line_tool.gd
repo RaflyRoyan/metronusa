@@ -68,7 +68,7 @@ func test_buka_trayek() -> void:
 
 func test_ubah_halte() -> void:
 	var s: GameState = Game.create(1)
-	Lines.open(s, GameState.Mode.BUS, PackedInt32Array([_petak(9, 9), _petak(14, 9)]))
+	ok(Lines.open(s, GameState.Mode.BUS, PackedInt32Array([_petak(9, 9), _petak(14, 9)])))
 	var alat := LineTool.new()
 	alat.edit(s, s.lines[0])
 	check(alat.stops == s.lines[0].stops and alat.cost == 0, "halte lama tanpa biaya")

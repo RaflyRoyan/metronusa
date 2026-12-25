@@ -4,8 +4,8 @@ extends "res://tests/test_case.gd"
 
 const Players := preload("res://tests/players.gd")
 const TAHUN := 12 * Balance.DAYS_PER_MONTH
-## Tarif tetap terbaik untuk pemain yang hanya membangun kereta, dari percobaan 10.000-15.000.
-const TARIF_KERETA := Balance.MAX_FARE
+## Pemain campuran yang menyesuaikan tarif menang tidak lama sesudah hari ini di seed 1.
+const HARI_MENANG := 6 * TAHUN + TAHUN / 4
 
 
 func test_diam_saja_1() -> void:
@@ -21,39 +21,39 @@ func test_diam_saja_3() -> void:
 
 
 func test_hanya_angkot_1() -> void:
-	_tidak_menang("hanya angkot", 1, Players.hanya_angkot())
+	_satu_moda("hanya angkot", 1, Players.hanya_angkot(), Players.ANGKOT)
 
 
 func test_hanya_angkot_2() -> void:
-	_tidak_menang("hanya angkot", 2, Players.hanya_angkot())
+	_satu_moda("hanya angkot", 2, Players.hanya_angkot(), Players.ANGKOT)
 
 
 func test_hanya_angkot_3() -> void:
-	_tidak_menang("hanya angkot", 3, Players.hanya_angkot())
+	_satu_moda("hanya angkot", 3, Players.hanya_angkot(), Players.ANGKOT)
 
 
 func test_hanya_bus_1() -> void:
-	_tidak_menang("hanya bus", 1, Players.hanya_bus())
+	_satu_moda("hanya bus", 1, Players.hanya_bus(), Players.BUS)
 
 
 func test_hanya_bus_2() -> void:
-	_tidak_menang("hanya bus", 2, Players.hanya_bus())
+	_satu_moda("hanya bus", 2, Players.hanya_bus(), Players.BUS)
 
 
 func test_hanya_bus_3() -> void:
-	_tidak_menang("hanya bus", 3, Players.hanya_bus())
+	_satu_moda("hanya bus", 3, Players.hanya_bus(), Players.BUS)
 
 
 func test_hanya_kereta_1() -> void:
-	_tidak_menang("hanya kereta", 1, Players.hanya_kereta(), TARIF_KERETA)
+	_satu_moda("hanya kereta", 1, Players.hanya_kereta(), Players.KERETA)
 
 
 func test_hanya_kereta_2() -> void:
-	_tidak_menang("hanya kereta", 2, Players.hanya_kereta(), TARIF_KERETA)
+	_satu_moda("hanya kereta", 2, Players.hanya_kereta(), Players.KERETA)
 
 
 func test_hanya_kereta_3() -> void:
-	_tidak_menang("hanya kereta", 3, Players.hanya_kereta(), TARIF_KERETA)
+	_satu_moda("hanya kereta", 3, Players.hanya_kereta(), Players.KERETA)
 
 
 func test_campuran_1() -> void:
@@ -68,14 +68,13 @@ func test_campuran_3() -> void:
 	_campuran(3)
 
 
-## Pemain campuran yang menyesuaikan tarif menang sebelum tahun ke-6. Tarif ekstrem tidak boleh
-## mengalahkannya, jadi cukup dimainkan sampai saat itu.
+## Tarif ekstrem tidak boleh menang lebih cepat daripada tarif yang disesuaikan.
 func test_tarif_nol_tidak_unggul() -> void:
-	_tidak_menang("campuran tarif 0", 1, Players.campuran(), 0, 6 * TAHUN)
+	_tarif_tetap("campuran tarif 0", 0)
 
 
 func test_tarif_tertinggi_tidak_unggul() -> void:
-	_tidak_menang("campuran tarif tertinggi", 1, Players.campuran(), Balance.MAX_FARE, 6 * TAHUN)
+	_tarif_tetap("campuran tarif tertinggi", Balance.MAX_FARE)
 
 
 ## Membeli semua bus yang terbeli tanpa jalur khusus dan tanpa menyisakan kas.
@@ -109,6 +108,86 @@ func test_angkot_pertama() -> void:
 	check(Demand.share(s) >= 0.01, "porsi harus terlihat berubah: %f" % Demand.share(s))
 
 
+## Trayek pertama yang ditunjukkan petunjuk harus terasa berhasil, paling banyak dengan beberapa
+## angkot tambahan.
+func test_trayek_petunjuk() -> void:
+	for game_seed: int in [1, 2, 3]:
+		var hasil: Array[float] = []
+		for armada: int in [1, 3]:
+			var s := Game.create(game_seed)
+			var halte := PackedInt32Array()
+			for step: Hint.Step in [Hint.Step.HALTE_RUMAH, Hint.Step.HALTE_TUJUAN]:
+				halte.append(CityMap.road_next_to(s, s.zones[Hint.zones_for(s, step)[0]].tile))
+			ok(Lines.open(s, GameState.Mode.ANGKOT, halte))
+			ok(Lines.set_fleet(s, s.lines[0].id, armada))
+			var masuk: int = 0
+			var biaya: int = 0
+			var orang: int = 0
+			for i: int in 60 * Balance.PERIODS_PER_DAY:
+				Game.step(s)
+				if s.period == 0 and s.day > 15:
+					masuk += s.lines[0].income
+					biaya += s.lines[0].cost
+					orang += s.lines[0].riders
+			hasil.append(masuk / float(biaya))
+			check(orang / 45 >= (40 if armada == 1 else 200), "seed %d, %d angkot: hanya %d orang sehari" % [game_seed, armada, orang / 45])
+		print("trayek petunjuk seed %d: pendapatan dibanding biaya %.2f (1 angkot), %.2f (3 angkot)" % [
+				game_seed, hasil[0], hasil[1]])
+		check(maxf(hasil[0], hasil[1]) >= 0.9, "biaya harus tertutup: %s" % [hasil])
+
+
+## Hari pertama padat tetapi masuk akal, lalu makin parah, dan lapisan kemacetan selalu
+## membedakan petak yang padat dari yang paling macet.
+func test_macet_awal_wajar() -> void:
+	var s := Game.create(1)
+	Game.step(s)
+	var awal: float = _menit_tengah(s)
+	var tingkat: Array[int] = _petak_per_tingkat(s)
+	print("jam sibuk pertama: %.0f menit, petak per tingkat %s" % [awal, tingkat])
+	check(awal <= 60.0, "perjalanan motor biasa terlalu lama: %.0f menit" % awal)
+	_terbedakan(tingkat)
+	while s.day < 3 * TAHUN or s.period != 1:
+		Game.step(s)
+	tingkat = _petak_per_tingkat(s)
+	print("tahun ke-4: %.0f menit, petak per tingkat %s" % [_menit_tengah(s), tingkat])
+	check(_menit_tengah(s) >= 1.5 * awal, "kemacetan harus jelas memburuk")
+	_terbedakan(tingkat)
+
+
+func _terbedakan(tingkat: Array[int]) -> void:
+	check(tingkat.min() >= 0.15 * _jumlah(tingkat), "tiap tingkat harus terpakai: %s" % [tingkat])
+	check(tingkat[2] <= 0.4 * _jumlah(tingkat), "tingkat terparah terlalu luas: %s" % [tingkat])
+
+
+func _jumlah(isi: Array[int]) -> int:
+	return isi.reduce(func(a: int, b: int) -> int: return a + b, 0)
+
+
+## Jumlah petak di tiap warna lapisan kemacetan: padat, macet, macet parah.
+func _petak_per_tingkat(s: GameState) -> Array[int]:
+	var hasil: Array[int] = [0, 0, 0]
+	for tile: int in s.road.size():
+		if s.road[tile] == 1:
+			var lambat: float = Roads.tile_minutes(s, tile, Roads.MOTOR) / Balance.MOTOR_MINUTES
+			for i: int in [2, 1, 0]:
+				if lambat >= MapOverlay.TINGKAT[i]:
+					hasil[i] += 1
+					break
+	return hasil
+
+
+## Lama perjalanan motor di tengah-tengah semua kelompok, dalam menit.
+func _menit_tengah(s: GameState) -> float:
+	Demand.refresh_all(s)
+	var menit: Array[float] = []
+	for g: GameState.Group in s.groups:
+		menit.append(g.motor_cost - (Balance.PARKING_FEE + Balance.FUEL_PER_TILE * (g.motor_path.size() - 1))
+				/ Balance.RUPIAH_PER_MINUTE)
+	menit.sort()
+	@warning_ignore("integer_division")
+	return menit[menit.size() / 2]
+
+
 func test_performa() -> void:
 	var s := Game.create(1)
 	for bulan: int in 120:
@@ -118,7 +197,7 @@ func test_performa() -> void:
 	for trayek: Array in (Players.campuran() + Players.hanya_bus().slice(7, 9)):
 		var alasan := Lines.open(s, trayek[0], Players.petak(trayek[1]))
 		check(alasan == "", alasan)
-		Lines.set_fleet(s, s.lines.back().id, Balance.MAX_FLEET)
+		ok(Lines.set_fleet(s, s.lines.back().id, Balance.MAX_FLEET))
 	check(s.lines.size() == 15, "harus 15 trayek: %d" % s.lines.size())
 	var mulai := Time.get_ticks_usec()
 	for i: int in 400:
@@ -129,16 +208,16 @@ func test_performa() -> void:
 
 
 func _diam(game_seed: int) -> void:
-	var h: Players.Hasil = _main("diam saja", game_seed, [])
+	var h: Players.Hasil = _main("diam saja", game_seed, [], Players.BERHENTI)
 	var s: GameState = h.state
 	check(s.result == GameState.Result.MACET_TOTAL, "kota tanpa angkutan umum harus macet total")
 	check(s.day >= 3 * TAHUN and s.day <= 9 * TAHUN, "macet total di hari %d" % s.day)
-	check(h.laju_tahunan.size() >= 5 and h.laju_tahunan[4] < h.laju_tahunan[0],
+	check(h.laju_tahunan.size() >= 3 and h.laju_tahunan[2] < h.laju_tahunan[0],
 			"jalan harus makin lambat: %s" % h.laju_tahunan)
 
 
 func _campuran(game_seed: int) -> void:
-	var h: Players.Hasil = _main("campuran", game_seed, Players.campuran())
+	var h: Players.Hasil = _main("campuran", game_seed, Players.campuran(), Players.KERETA)
 	var s: GameState = h.state
 	check(s.result == GameState.Result.MENANG, "campuran harus menang")
 	check(s.day >= 4 * TAHUN and s.day <= 9 * TAHUN, "menang di hari %d" % s.day)
@@ -150,17 +229,23 @@ func _campuran(game_seed: int) -> void:
 	check(s.bus_lane.has(1), "jalur khusus harus dipakai")
 
 
-func _tidak_menang(nama: String, game_seed: int, rencana: Array,
-		tarif: int = Players.TARIF_MENYESUAIKAN, sampai_hari: int = Balance.MAX_DAYS) -> void:
-	var h: Players.Hasil = _main(nama, game_seed, rencana, tarif, sampai_hari)
+## Dimainkan sampai tahun kemenangan pemain campuran yang menyesuaikan tarif.
+func _tarif_tetap(nama: String, tarif: int) -> void:
+	var h: Players.Hasil = _main(nama, 1, Players.campuran(), Players.KERETA, tarif, HARI_MENANG)
+	check(h.state.result != GameState.Result.MENANG, "%s tidak boleh menang secepat itu" % nama)
+
+
+## Pemain satu moda terus membangun, jadi yang menahannya adalah modanya, bukan daftar trayeknya.
+func _satu_moda(nama: String, game_seed: int, rencana: Array, moda: int) -> void:
+	var h: Players.Hasil = _main(nama, game_seed, rencana, moda)
 	check(h.state.result != GameState.Result.MENANG, "%s tidak boleh menang" % nama)
-	check(not h.state.lines.is_empty(), "pemain harus sempat membangun")
+	check(h.state.lines.size() > 0, "pemain harus sempat membangun")
 
 
 ## Keadaan akhir juga harus bisa disimpan dan dimuat.
-func _main(nama: String, game_seed: int, rencana: Array,
+func _main(nama: String, game_seed: int, rencana: Array, lanjutan: int,
 		tarif: int = Players.TARIF_MENYESUAIKAN, sampai_hari: int = Balance.MAX_DAYS) -> Players.Hasil:
-	var h: Players.Hasil = Players.main(game_seed, rencana, tarif, sampai_hari)
+	var h: Players.Hasil = Players.main(game_seed, rencana, lanjutan, tarif, sampai_hari)
 	print(h.ringkasan(nama, game_seed))
 	var teks: String = SaveStore.to_text(h.state)
 	var muat: GameState = SaveStore.from_text(teks)

@@ -16,13 +16,14 @@ Geser peta dengan satu jari dan perbesar dengan dua jari. Ketuk sebuah zona untu
 | Moda | Kelebihan | Kekurangan |
 |---|---|---|
 | Angkot | Murah, terbeli sejak hari pertama | Muatan kecil, ikut macet |
-| Bus | Muatan sedang, lancar di jalur khusus | Ikut macet tanpa jalur khusus |
+| Bus | Muatan sedang, tidak pernah macet di jalur khusus | Paling lambat, dan ikut macet tanpa jalur khusus |
 | Kereta | Muatan besar, cepat, bebas macet | Rel dan perawatannya mahal |
 
 Tips:
 
-- Beri bus **Jalur** khusus di ruas yang merah pada lapisan kemacetan. Jalur ini mempersempit jalan untuk kendaraan lain.
+- Beri bus **Jalur** khusus di ruas yang berwarna pada lapisan kemacetan, mulai dari yang paling gelap. Jalur ini mempersempit jalan untuk kendaraan lain.
 - Satu trayek paling banyak punya 10 kendaraan. Jika sudah 10 dan masih penuh, naikkan tarifnya atau buka trayek lain di dekatnya.
+- Tarif awal terlalu rendah untuk membiayai jaringan yang tumbuh. Naikkan tarif sedikit demi sedikit dan lihat untungnya: terlalu mahal membuat warga kembali naik motor.
 - Satu moda saja tidak cukup. Bangun jaringan bus dulu, lalu kereta di koridor teramai.
 - Sopir angkot berdemo 3 hari jika trayek angkot dihapus, atau jika bus atau kereta baru melayani separuh haltenya.
 
@@ -41,7 +42,7 @@ godot --path .
 Dari Git Bash:
 
 ```sh
-bash tests/run.sh                                  # semua, sekitar 2 menit
+bash tests/run.sh                                  # semua, sekitar 3 menit
 bash tests/run.sh test_lines.gd                    # satu berkas
 bash tests/run.sh test_balance.gd:test_campuran_1  # satu tes
 ```

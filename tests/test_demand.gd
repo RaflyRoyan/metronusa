@@ -20,7 +20,7 @@ func _buka(s: GameState, mode: int, halte: Array, armada: int = 1) -> GameState.
 	var alasan := Lines.open(s, mode, PackedInt32Array(halte))
 	check(alasan == "", "trayek %s harus terbuka: %s" % [halte, alasan])
 	var line: GameState.Line = s.lines.back()
-	Lines.set_fleet(s, line.id, armada)
+	ok(Lines.set_fleet(s, line.id, armada))
 	return line
 
 
@@ -111,11 +111,11 @@ func test_layanan_bagus_menarik() -> void:
 
 func test_tarif_mahal_mengusir() -> void:
 	var porsi: Array[float] = []
-	for tarif: int in [4000, 50000]:
+	for tarif: int in [4000, Balance.MAX_FARE]:
 		var s := _baru()
 		_jaringan(s, ANGKOT, 10)
 		for line: GameState.Line in s.lines:
-			Lines.set_fare(s, line.id, tarif)
+			ok(Lines.set_fare(s, line.id, tarif))
 		_langkah(s, 40)
 		porsi.append(_porsi(s))
 	check(porsi[1] < porsi[0], "tarif mahal harus menurunkan porsi: %s" % [porsi])
@@ -196,7 +196,7 @@ func test_beban_kendaraan() -> void:
 		check(is_equal_approx(s.road_load[_petak(8, 14)], beban), "beban moda %d" % mode)
 	var t := _baru()
 	_buka(t, BUS, [_petak(4, 14), _petak(14, 14)], 5)
-	Lines.set_bus_lane(t, PackedInt32Array([_petak(8, 14)]), true)
+	ok(Lines.set_bus_lane(t, PackedInt32Array([_petak(8, 14)]), true))
 	t.groups.clear()
 	Demand.assign(t)
 	check(t.road_load[_petak(8, 14)] == 0.0 and t.road_load[_petak(7, 14)] > 0.0,
@@ -218,9 +218,21 @@ func test_jam_sibuk() -> void:
 func test_tanpa_angkutan_macet_tapi_belum_kalah() -> void:
 	var s := _baru()
 	Game.step(s)
-	check(s.avg_speed < 0.8, "kecepatan jam sibuk: %f" % s.avg_speed)
+	check(s.avg_speed > 0.3 and s.avg_speed < 0.55, "kecepatan jam sibuk: %f" % s.avg_speed)
 	_langkah(s, 119)
 	check(s.result == GameState.Result.MAIN and s.jam_days == 0, "bulan pertama tidak boleh kalah")
+
+
+## Warga yang transit gagal terangkut karena satu trayek saja, jadi trayek satunya tidak penuh.
+func test_trayek_penuh() -> void:
+	var s := _baru()
+	for g: GameState.Group in s.groups:
+		g.lines = PackedInt32Array()
+	s.groups[0].lines = PackedInt32Array([1, 2])
+	s.groups[0].carried = 0.5
+	s.groups[1].lines = PackedInt32Array([2])
+	s.groups[1].carried = 1.0
+	check(Demand.full_lines(s).keys() == [1], "hanya trayek 1: %s" % Demand.full_lines(s))
 
 
 func test_trayek_dihapus_atau_berhenti() -> void:
@@ -231,9 +243,9 @@ func test_trayek_dihapus_atau_berhenti() -> void:
 		check(_porsi(s) > 0.0, "harus ada penumpang")
 		for line: GameState.Line in s.lines.duplicate():
 			if hapus:
-				Lines.remove(s, line.id)
+				ok(Lines.remove(s, line.id))
 			else:
-				Lines.set_fleet(s, line.id, 0)
+				ok(Lines.set_fleet(s, line.id, 0))
 		Game.step(s)
 		for g: GameState.Group in s.groups:
 			check(g.share == 0.0 and g.transit_cost == -1.0 and g.lines.is_empty(),
@@ -253,7 +265,7 @@ func test_tanpa_rute_motor() -> void:
 	check(s.transit_trips_today > 0.0 and s.transit_trips_today <= s.trips_today + 0.001,
 			"porsi tidak boleh lebih dari semua perjalanan")
 	check(_beban(s) == 0.0, "tanpa jalan tidak ada beban")
-	Lines.remove(s, line.id)
+	ok(Lines.remove(s, line.id))
 	s.trips_today = 0.0
 	Demand.assign(s)
 	check(s.trips_today == 0.0 and _beban(s) == 0.0, "tanpa rute, perjalanan batal")
@@ -272,7 +284,7 @@ func test_penjelasan() -> void:
 	var g: GameState.Group = s.groups[0]
 	var teks := Demand.explain(s, g)
 	check(teks.contains("tidak ada trayek") and teks.contains("motor") and teks.contains("menit"), teks)
-	_jaringan(s, ANGKOT, 20)
+	_jaringan(s, ANGKOT, Balance.MAX_FLEET)
 	_langkah(s, 8)
 	for k: GameState.Group in s.groups:
 		if k.transit_cost < 0.0:
@@ -291,7 +303,7 @@ func test_penjelasan() -> void:
 ## Menit di penjelasan tidak boleh berubah hanya karena tarif diubah sebelum rute dihitung ulang.
 func test_penjelasan_setelah_tarif_berubah() -> void:
 	var s := _baru()
-	_jaringan(s, ANGKOT, 20)
+	_jaringan(s, ANGKOT, Balance.MAX_FLEET)
 	_langkah(s, 8)
 	var calon := s.groups.filter(func(g: GameState.Group) -> bool: return g.transit_cost >= 0.0)
 	check(not calon.is_empty(), "harus ada kelompok dengan rute angkutan umum")
@@ -306,7 +318,7 @@ func test_penjelasan_setelah_tarif_berubah() -> void:
 	var harapan := "Dengan angkutan umum %d menit, tarif %s," % [menit, Rupiah.full(tarif)]
 	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
 	for line: GameState.Line in s.lines:
-		Lines.set_fare(s, line.id, 50000)
+		ok(Lines.set_fare(s, line.id, Balance.MAX_FARE))
 	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
 
 
@@ -362,7 +374,7 @@ func test_penjelasan_kendaraan_penuh() -> void:
 		return g.transit_cost >= 0.0 and Demand.explain(s, g).contains("Kendaraan penuh"))
 	check(not penuh.is_empty(), "harus ada yang diberi tahu kendaraan penuh")
 	for line: GameState.Line in s.lines:
-		Lines.set_fleet(s, line.id, Balance.MAX_FLEET)
+		ok(Lines.set_fleet(s, line.id, Balance.MAX_FLEET))
 	for g: GameState.Group in s.groups:
 		g.trips /= 1000.0
 	Demand.assign(s)

@@ -167,8 +167,8 @@ func test_petunjuk_sampai_putar() -> void:
 func test_beban_halte() -> void:
 	var s: GameState = Game.create(1)
 	check(StopLoad.count(s).is_empty(), "tanpa trayek tidak ada halte")
-	Lines.open(s, GameState.Mode.BUS, PackedInt32Array([9 * L + 4, 9 * L + 9, 9 * L + 14]))
-	Lines.set_fleet(s, s.lines[0].id, 10)
+	ok(Lines.open(s, GameState.Mode.BUS, PackedInt32Array([9 * L + 4, 9 * L + 9, 9 * L + 14])))
+	ok(Lines.set_fleet(s, s.lines[0].id, 10))
 	for i: int in 40:
 		Game.step(s)
 	var total: float = 0.0
@@ -396,7 +396,7 @@ func test_rute_baru_setelah_banjir_tergambar() -> void:
 	var main: Main = await _buka()
 	main.start_new(5)
 	var s: GameState = main.state
-	Lines.open(s, GameState.Mode.BUS, PackedInt32Array([18 * L + 9, 25 * L + 9]))
+	ok(Lines.open(s, GameState.Mode.BUS, PackedInt32Array([18 * L + 9, 25 * L + 9])))
 	var line: GameState.Line = s.lines[0]
 	Events.start(s, GameState.EventKind.BANJIR)
 	main.refresh()
@@ -507,7 +507,7 @@ func test_petunjuk_setelah_lanjutkan() -> void:
 	main.commands.pick_tool(GameState.Mode.ANGKOT)
 	check(not main.map_view._tanda._tunjuk.is_empty(), "cincin muncul lagi di langkahnya")
 	# Trayek sudah ada, jadi petunjuk tidak muncul dan cincinnya tidak boleh tertinggal.
-	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([9 * L + 9, 9 * L + 14]))
+	ok(Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([9 * L + 9, 9 * L + 14])))
 	main.open_menu()
 	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
 	_tekan(main, "Lanjutkan")
@@ -532,7 +532,7 @@ func test_semua_zona_terlihat_di_awal() -> void:
 func test_peta_kembali_setelah_panel_ditutup() -> void:
 	var main: Main = await _buka()
 	main.start_new(5)
-	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([14 * L + 14, 11 * L + 29]))
+	ok(Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([14 * L + 14, 11 * L + 29])))
 	main.refresh()
 	var id: int = main.state.lines[0].id
 	var awal: Vector2 = main.map_view.screen_of(0)
@@ -584,7 +584,7 @@ func test_kode_trayek_tidak_menutupi_zona() -> void:
 	var main: Main = await _buka()
 	main.start_new(5)
 	# Rumah (12, 30) tepat di bawah halte awal ini.
-	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([29 * L + 12, 25 * L + 9]))
+	ok(Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([29 * L + 12, 25 * L + 9])))
 	main.refresh()
 	var tanda: MapMarkers = main.map_view._tanda
 	var kotak: Rect2 = tanda.code_rect(main.state.lines[0])
@@ -592,3 +592,81 @@ func test_kode_trayek_tidak_menutupi_zona() -> void:
 		var pusat: Vector2 = main.map_view.screen_of(z.tile)
 		check(not kotak.has_point(pusat), "kode %s menutupi zona %d" % [kotak, z.id])
 	await _tutup(main)
+
+
+func test_saran_trayek_rugi() -> void:
+	var main: Main = await _dengan_dua_trayek()
+	var id: int = main.state.lines[0].id
+	_lewati_hari(main, LineHint.HARI - 1, func(line: GameState.Line) -> void: line.income = 0)
+	check(not main.line_hint.visible, "belum lama merugi")
+	_lewati_hari(main, 1, func(line: GameState.Line) -> void: line.income = 0)
+	check(main.line_hint.visible, "saran harus tampil")
+	var teks: String = _semua_teks(main.line_hint)
+	check(teks.contains(UiTheme.line_name(main.state.lines[0])) and teks.contains("merugi"), teks)
+	check(teks.contains("armada") or teks.contains("tarif"), "harus menyebut yang bisa dilakukan: " + teks)
+	await _periksa(main, Vector2i(1280, 720), "saran")
+	check(main.map_area(false).grow(0.5).encloses(Rect2(main.line_hint.position, main.line_hint.size)),
+			"saran tidak boleh menutupi kontrol: %s" % main.line_hint.get_rect())
+	main.commands.pick_tool(GameState.Mode.BUS)
+	check(not main.line_hint.visible, "saran menyingkir saat menggambar")
+	main.commands.cancel_tool()
+	check(main.line_hint.visible, "lalu kembali")
+	_tekan(main, "Lihat trayek", main.line_hint)
+	check(main.commands.selected_line().id == id and not main.line_hint.visible, "panel trayek harus terbuka")
+	main.commands.clear_selection()
+	_lewati_hari(main, LineHint.JEDA - 1, func(line: GameState.Line) -> void: line.income = 0)
+	check(not main.line_hint.visible, "tidak boleh langsung berulang")
+	_lewati_hari(main, 1, func(line: GameState.Line) -> void: line.income = 0)
+	check(main.line_hint.visible and _semua_teks(main.line_hint).contains(
+			UiTheme.line_name(main.state.lines[1])), "berikutnya trayek yang lain")
+	_tekan(main, "Mengerti", main.line_hint)
+	_lewati_hari(main, 2 * LineHint.JEDA, func(line: GameState.Line) -> void: line.income = 0)
+	check(not main.line_hint.visible, "tidak diulang setelah dimengerti")
+	main.start_new(6)
+	check(main.line_hint.known.has(LineHint.Kind.RUGI) and not main.line_hint.known.has(LineHint.Kind.PENUH),
+			"diingat di permainan berikutnya, tetapi hanya masalah itu")
+	await _tutup(main)
+
+
+func test_saran_trayek_penuh() -> void:
+	var main: Main = await _dengan_dua_trayek()
+	var g: GameState.Group = main.state.groups[0]
+	g.lines = PackedInt32Array([main.state.lines[0].id])
+	g.carried = 0.5
+	_lewati_hari(main, LineHint.HARI, func(line: GameState.Line) -> void: line.income = 2 * line.cost)
+	var teks: String = _semua_teks(main.line_hint)
+	check(main.line_hint.visible and teks.contains("penuh") and teks.contains("Tambah armada")
+			and teks.contains("tarif"), teks)
+	main.state.lines[0].fleet = Balance.MAX_FLEET
+	main.refresh()
+	teks = _semua_teks(main.line_hint)
+	check(teks.contains("Naikkan tarif") and not teks.contains("Tambah armada"), "armada tidak bisa ditambah: " + teks)
+	g.carried = 1.0
+	_lewati_hari(main, 1, func(line: GameState.Line) -> void: line.income = 2 * line.cost)
+	check(not main.line_hint.visible, "saran hilang setelah tidak penuh")
+	await _tutup(main)
+
+
+func _dengan_dua_trayek() -> Main:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main.state.cash = 1_000_000_000_000
+	_buka_trayek(main, GameState.Mode.ANGKOT)
+	main.set_speed(1)
+	ok(Lines.open(main.state, GameState.Mode.ANGKOT, PackedInt32Array([14 * L + 14, 14 * L + 27])))
+	main.commands.clear_selection()
+	for g: GameState.Group in main.state.groups:
+		g.carried = 1.0
+	return main
+
+
+## Meniru hari yang lewat tanpa simulasi. `atur` mengisi hasil tiap trayek hari itu.
+func _lewati_hari(main: Main, n: int, atur: Callable) -> void:
+	for i: int in n:
+		main.state.day += 1
+		for line: GameState.Line in main.state.lines:
+			line.opened_day = -10
+			line.cost = Lines.daily_cost(line)
+			atur.call(line)
+		main.line_hint.observe(main.state)
+	main.refresh()

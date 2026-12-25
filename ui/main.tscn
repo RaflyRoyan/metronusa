@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://ui/zone_panel.gd" id="zone_panel"]
 [ext_resource type="Script" path="res://ui/draft_bar.gd" id="draft_bar"]
 [ext_resource type="Script" path="res://ui/hint.gd" id="hint"]
+[ext_resource type="Script" path="res://ui/line_hint.gd" id="line_hint"]
 [ext_resource type="Script" path="res://ui/toast.gd" id="toast"]
 [ext_resource type="Script" path="res://ui/dialogs.gd" id="dialogs"]
 [ext_resource type="Script" path="res://ui/start_screen.gd" id="start_screen"]
@@ -79,6 +80,11 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("hint")
+
+[node name="SaranTrayek" type="PanelContainer" parent="Bingkai"]
+layout_mode = 0
+visible = false
+script = ExtResource("line_hint")
 
 [node name="Pesan" type="PanelContainer" parent="Bingkai"]
 layout_mode = 0

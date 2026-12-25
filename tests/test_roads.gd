@@ -59,8 +59,8 @@ func test_jalur_khusus() -> void:
 			"bus di jalur khusus harus secepat jalan kosong")
 	check(Roads.tile_minutes(s, 0, Roads.MOTOR) > motor, "motor harus lebih lambat di samping jalur khusus")
 	check(Roads.tile_minutes(s, 0, GameState.Mode.ANGKOT) > angkot, "angkot harus lebih lambat di samping jalur khusus")
-	check(is_equal_approx(Roads.tile_minutes(s, 0, Roads.MOTOR), 1.0 + 0.15 * pow(1.2 / 0.6, Balance.CONGESTION_POWER)),
-			"kapasitas motor harus dikali 0,6")
+	check(is_equal_approx(Roads.tile_minutes(s, 0, Roads.MOTOR), 1.0 + 0.15 * pow(1.2 / Balance.BUS_LANE_CAPACITY, Balance.CONGESTION_POWER)),
+			"kapasitas motor harus dikali BUS_LANE_CAPACITY")
 
 
 func test_kereta_bebas_macet() -> void:

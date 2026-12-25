@@ -143,7 +143,7 @@ static func _stopped(s: GameState, line: GameState.Line) -> String:
 
 
 static func _penuh(s: GameState, line: GameState.Line) -> bool:
-	return s.groups.any(func(g: GameState.Group) -> bool: return g.carried < 1.0 and g.lines.has(line.id))
+	return Demand.full_lines(s).has(line.id)
 
 
 func _pengatur(kolom: VBoxContainer, judul: String, nilai: Label, kurang: Callable,

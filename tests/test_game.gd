@@ -46,11 +46,11 @@ func test_langkah() -> void:
 func test_kas_harian() -> void:
 	var s := Game.create(7)
 	s.cash = 1_000_000_000_000
-	Lines.open(s, KERETA, PackedInt32Array([_petak(4, 14), _petak(14, 14)]))
-	Lines.open(s, ANGKOT, PackedInt32Array([_petak(4, 14), _petak(14, 14)]))
+	ok(Lines.open(s, KERETA, PackedInt32Array([_petak(4, 14), _petak(14, 14)])))
+	ok(Lines.open(s, ANGKOT, PackedInt32Array([_petak(4, 14), _petak(14, 14)])))
 	var kereta := s.lines[0]
 	var angkot := s.lines[1]
-	Lines.set_fleet(s, angkot.id, 3)
+	ok(Lines.set_fleet(s, angkot.id, 3))
 	angkot.riders_today = 50
 	angkot.income_today = 200000
 	var kas := s.cash
@@ -163,13 +163,13 @@ func test_bisa_diulang() -> void:
 	var hasil: Array = []
 	for i: int in 2:
 		var s := Game.create(7)
-		Lines.open(s, ANGKOT, PackedInt32Array([_petak(4, 9), _petak(14, 9), _petak(14, 14)]))
-		Lines.open(s, BUS, PackedInt32Array([_petak(9, 3), _petak(9, 24)]))
-		Lines.set_fleet(s, 1, 8)
+		ok(Lines.open(s, ANGKOT, PackedInt32Array([_petak(4, 9), _petak(14, 9), _petak(14, 14)])))
+		ok(Lines.open(s, BUS, PackedInt32Array([_petak(9, 3), _petak(9, 24)])))
+		ok(Lines.set_fleet(s, 1, 8))
 		for langkah: int in 400:
 			if langkah == 150:
-				Lines.set_stops(s, 1, PackedInt32Array([_petak(4, 9), _petak(19, 9)]))
-				Lines.set_bus_lane(s, PackedInt32Array([_petak(9, 10)]), true)
+				ok(Lines.set_stops(s, 1, PackedInt32Array([_petak(4, 9), _petak(19, 9)])))
+				ok(Lines.set_bus_lane(s, PackedInt32Array([_petak(9, 10)]), true))
 			Game.step(s)
 		check(s.day == 100 and s.lines[0].riders > 0, "permainan harus berjalan")
 		hasil.append(_cuplik(s))
@@ -191,7 +191,7 @@ func test_kecepatan_langkah() -> void:
 		var alasan := Lines.open(s, i % 3, halte)
 		check(alasan == "", alasan)
 		if alasan == "":
-			Lines.set_fleet(s, s.lines.back().id, 5)
+			ok(Lines.set_fleet(s, s.lines.back().id, 5))
 	var mulai := Time.get_ticks_usec()
 	for i: int in 200:
 		Game.step(s)

@@ -19,6 +19,7 @@ var speed: int = 0
 @onready var zone_panel: ZonePanel = $Bingkai/PanelZona
 @onready var draft_bar: DraftBar = $Bingkai/BilahGambar
 @onready var hint: Hint = $Bingkai/Petunjuk
+@onready var line_hint: LineHint = $Bingkai/SaranTrayek
 @onready var toast: Toast = $Bingkai/Pesan
 @onready var dialogs: Dialogs = $Kartu
 @onready var start_screen: StartScreen = $LayarAwal
@@ -43,6 +44,8 @@ func _ready() -> void:
 	top_bar.speed_picked.connect(set_speed)
 	top_bar.menu_pressed.connect(open_menu)
 	hint.skipped.connect(_selesai_petunjuk)
+	line_hint.line_requested.connect(commands.select_line)
+	line_hint.understood.connect(func(kind: LineHint.Kind) -> void: _ingat("saran_%d" % kind))
 	start_screen.new_pressed.connect(_minta_baru)
 	start_screen.continue_pressed.connect(func() -> void: _masuk(SaveStore.load_game(save_path)))
 	resized.connect(arrange)
@@ -101,6 +104,7 @@ func refresh() -> void:
 	status_strip.show_state(state)
 	commands.refresh()
 	_umumkan_kejadian()
+	_perbarui_saran()
 	if state.result != GameState.Result.MAIN and not dialogs.visible:
 		_akhir()
 
@@ -163,6 +167,7 @@ func arrange() -> void:
 	map_view.free_area = Rect2(chrome.position + Vector2(kiri, atas), Vector2(luas.x - kiri - _TEPI, luas.y - atas - _TEPI))
 	if is_node_ready():
 		_perbarui_petunjuk()
+		_perbarui_saran()
 
 
 func show_start() -> void:
@@ -216,7 +221,11 @@ func _masuk(s: GameState) -> void:
 	toast.visible = false
 	chrome.visible = true
 	map_touch.visible = true
-	hint.visible = s.lines.is_empty() and not _petunjuk_selesai()
+	hint.visible = s.lines.is_empty() and not _teringat("selesai")
+	line_hint.reset()
+	for kind: LineHint.Kind in LineHint.Kind.values():
+		if _teringat("saran_%d" % kind):
+			line_hint.known[kind] = true
 	map_view.point_at(PackedInt32Array())
 	commands.reset()
 	arrange()
@@ -230,6 +239,7 @@ func _melangkah(langkah: int) -> void:
 	var bulan: int = state.day / Balance.DAYS_PER_MONTH
 	for i: int in langkah:
 		Game.step(state)
+		line_hint.observe(state)
 	@warning_ignore("integer_division")
 	if state.day / Balance.DAYS_PER_MONTH != bulan:
 		_simpan.request()
@@ -309,15 +319,34 @@ func _perbarui_petunjuk() -> void:
 	hint.show_step(step, sasaran, pojok)
 
 
-func _petunjuk_selesai() -> bool:
+## Saran trayek hanya tampil saat peta kosong, di pojok yang tidak dipakai kontrol lain.
+func _perbarui_saran() -> void:
+	if state == null:
+		return
+	var luang: bool = not hint.visible and not line_panel.visible and not zone_panel.visible \
+			and not draft_bar.visible and not layer_menu.open and state.result == GameState.Result.MAIN
+	if not luang or not line_hint.pick(state):
+		line_hint.visible = false
+		return
+	line_hint.position = map_area(false).end - line_hint.get_combined_minimum_size()
+	if not line_hint.visible:
+		Kit.fade_in(line_hint)
+
+
+## Benar jika pemain sudah menyelesaikan atau menutup petunjuk ini, di permainan mana pun.
+func _teringat(kunci: String) -> bool:
 	var setelan := ConfigFile.new()
-	return setelan.load(settings_path) == OK and setelan.get_value("petunjuk", "selesai", false)
+	return setelan.load(settings_path) == OK and setelan.get_value("petunjuk", kunci, false)
+
+
+func _ingat(kunci: String) -> void:
+	var setelan := ConfigFile.new()
+	setelan.load(settings_path)
+	setelan.set_value("petunjuk", kunci, true)
+	setelan.save(settings_path)
 
 
 func _selesai_petunjuk() -> void:
 	hint.visible = false
 	map_view.point_at(PackedInt32Array())
-	var setelan := ConfigFile.new()
-	setelan.load(settings_path)
-	setelan.set_value("petunjuk", "selesai", true)
-	setelan.save(settings_path)
+	_ingat("selesai")

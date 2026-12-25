@@ -178,7 +178,7 @@ func test_demo() -> void:
 	var angkot := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var lain := _buka(s, ANGKOT, [_petak(4, 9), _petak(14, 9)])
 	check(s.events.is_empty(), "membuka angkot tidak memicu demo")
-	Lines.remove(s, lain.id)
+	ok(Lines.remove(s, lain.id))
 	check(_aktif(s, DEMO).size() == 1 and s.events[0].end_day == 3, "hapus angkot: demo 3 hari")
 	check(not Transit.is_running(s, angkot), "angkot berhenti")
 	var bus := _buka(s, BUS, [_petak(4, 29), _petak(14, 29)])
@@ -232,13 +232,13 @@ func test_hapus_melunasi_hari_berjalan() -> void:
 	for mode: int in [ANGKOT, KERETA]:
 		var s := _baru()
 		var line := _buka(s, mode, [_petak(4, 14), _petak(14, 14)])
-		Lines.set_fleet(s, line.id, 3)
+		ok(Lines.set_fleet(s, line.id, 3))
 		line.income_today = 200_000
 		var biaya: int = 3 * Balance.VEHICLE_DAILY_COST[mode]
 		if mode == KERETA:
 			biaya += line.path.size() * Balance.RAIL_UPKEEP_PER_TILE
 		var kas := s.cash
-		Lines.remove(s, line.id)
+		ok(Lines.remove(s, line.id))
 		check(s.cash == kas + 3 * Balance.VEHICLE_PRICE[mode] / 2 + 200_000 - biaya,
 				"pelunasan moda %d: %d" % [mode, s.cash - kas])
 

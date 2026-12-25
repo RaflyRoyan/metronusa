@@ -154,6 +154,22 @@ static func share(s: GameState) -> float:
 	return total / s.share_history.size()
 
 
+## Trayek yang tidak memuat semua peminatnya, sebagai id -> true. Jika sebagian penggunanya
+## terangkut semua, yang penuh adalah trayek lain di perjalanan transit.
+static func full_lines(s: GameState) -> Dictionary:
+	var penuh := {}
+	var longgar := {}
+	for g: GameState.Group in s.groups:
+		for id: int in g.lines:
+			if g.carried < 1.0:
+				penuh[id] = true
+			else:
+				longgar[id] = true
+	for id: int in longgar:
+		penuh.erase(id)
+	return penuh
+
+
 ## Alasan pilihan satu kelompok, untuk ditampilkan ke pemain.
 static func explain(s: GameState, g: GameState.Group) -> String:
 	var judul: String = "%s ke %s. " % [

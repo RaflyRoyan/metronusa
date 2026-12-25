@@ -4,7 +4,7 @@ class_name MapOverlay extends Node2D
 enum Layer { MATI, KEMACETAN, PERMINTAAN, HALTE }
 
 ## Perlambatan (kali waktu normal) mulai tiap tingkat kemacetan.
-const TINGKAT: Array[float] = [1.3, 2.0, 4.0]
+const TINGKAT: Array[float] = [1.5, 2.5, 5.0]
 ## Arus terbesar yang digambar, supaya peta tetap terbaca.
 const _ARUS := 45
 

@@ -40,7 +40,7 @@ func _sama(a: float, b: float) -> bool:
 
 
 func _rumus(t: Transit.Trip) -> float:
-	return t.walk + t.wait + t.ride + 8.0 * t.transfers + t.fare / 500.0
+	return t.walk + t.wait + t.ride + Balance.TRANSFER_PENALTY * t.transfers + t.fare / 500.0
 
 
 func test_rute_langsung() -> void:
@@ -144,7 +144,7 @@ func test_tanpa_trayek() -> void:
 func test_armada_nol() -> void:
 	var s := _baru()
 	var line := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
-	Lines.set_fleet(s, line.id, 0)
+	ok(Lines.set_fleet(s, line.id, 0))
 	check(Transit.headway(s, line) == INF, "headway harus INF")
 	check(not Transit.is_running(s, line), "tidak boleh beroperasi")
 	check(_cari(s, _petak(4, 14), _petak(14, 14)) == null, "rute harus null")
@@ -169,7 +169,7 @@ func test_armada_menurunkan_biaya() -> void:
 	var s := _baru()
 	var line := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var sedikit := _cari(s, _petak(4, 14), _petak(14, 14))
-	Lines.set_fleet(s, line.id, 5)
+	ok(Lines.set_fleet(s, line.id, 5))
 	var banyak := _cari(s, _petak(4, 14), _petak(14, 14))
 	check(sedikit != null and banyak != null and banyak.cost < sedikit.cost, "biaya harus turun")
 
@@ -178,7 +178,7 @@ func test_tarif_ikut_dipertimbangkan() -> void:
 	var s := _baru()
 	var mahal := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var murah := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
-	Lines.set_fare(s, mahal.id, Balance.MAX_FARE)
+	ok(Lines.set_fare(s, mahal.id, Balance.MAX_FARE))
 	var t := _cari(s, _petak(4, 14), _petak(14, 14))
 	check(t != null and t.lines == PackedInt32Array([murah.id]), "harus memilih yang murah")
 
@@ -257,7 +257,7 @@ func _telusuri(daftar: Array, di: int, ke: int, sebelum: int, naik: int) -> floa
 				if line.stops[a] == line.stops[b]:
 					continue
 				var biaya: float = kaki * Balance.WALK_MINUTES + daftar[i][2] \
-						+ absf(waktu[a] - waktu[b]) + (8.0 if naik > 0 else 0.0)
+						+ absf(waktu[a] - waktu[b]) + (Balance.TRANSFER_PENALTY if naik > 0 else 0.0)
 				var akhir := _jarak(line.stops[b], ke)
 				if akhir <= 4:
 					terbaik = minf(terbaik, biaya + akhir * Balance.WALK_MINUTES)
@@ -290,8 +290,8 @@ func test_sama_dengan_coba_semua() -> void:
 				if halte.is_empty() or halte.back() != tile:
 					halte.append(tile)
 			var line := _buka(s, mode, halte)
-			Lines.set_fleet(s, line.id, acak.randi_range(1, 20))
-			Lines.set_fare(s, line.id, acak.randi_range(0, 8000))
+			ok(Lines.set_fleet(s, line.id, acak.randi_range(1, Balance.MAX_FLEET)))
+			ok(Lines.set_fare(s, line.id, acak.randi_range(0, 8000)))
 		var net := Transit.build(s)
 		for i: int in 40:
 			var dari := _petak(acak.randi_range(0, 17), acak.randi_range(0, 17))

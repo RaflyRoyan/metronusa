@@ -18,7 +18,7 @@ func _baru() -> GameState:
 ## Permainan dengan satu trayek angkot A-B.
 func _dengan_trayek() -> GameState:
 	var s := _baru()
-	Lines.open(s, ANGKOT, PackedInt32Array([A, B]))
+	ok(Lines.open(s, ANGKOT, PackedInt32Array([A, B])))
 	return s
 
 
@@ -197,8 +197,8 @@ func test_id_asing() -> void:
 func test_ubah_halte() -> void:
 	var s := _dengan_trayek()
 	var t := s.lines[0]
-	Lines.set_fleet(s, t.id, 3)
-	Lines.set_fare(s, t.id, 1234)
+	ok(Lines.set_fleet(s, t.id, 3))
+	ok(Lines.set_fare(s, t.id, 1234))
 	s.day = 9
 	var kas := s.cash
 	check(Lines.set_stops(s, t.id, PackedInt32Array([A, B, C])) == "", "tambah halte")
@@ -222,7 +222,7 @@ func test_ubah_halte_saat_halte_lama_banjir() -> void:
 func test_ubah_rel() -> void:
 	var s := _baru()
 	s.cash = 1_000_000_000_000
-	Lines.open(s, KERETA, PackedInt32Array([0, 3]))
+	ok(Lines.open(s, KERETA, PackedInt32Array([0, 3])))
 	var kas := s.cash
 	check(Lines.set_stops(s, s.lines[0].id, PackedInt32Array([0, 5])) == "", "perpanjang rel")
 	check(s.cash == kas - 2 * Balance.RAIL_PRICE_PER_TILE, "bayar rel tambahan saja")
@@ -231,20 +231,20 @@ func test_ubah_rel() -> void:
 func test_hapus_trayek() -> void:
 	var s := _dengan_trayek()
 	var id := s.lines[0].id
-	Lines.set_fleet(s, id, 3)
+	ok(Lines.set_fleet(s, id, 3))
 	var kas := s.cash
 	check(Lines.remove(s, id) == "", "hapus")
 	check(s.lines.is_empty() and Lines.find(s, id) == null, "trayek harus hilang")
 	check(s.cash == kas + 3 * Balance.VEHICLE_PRICE[ANGKOT] / 2 - 3 * Balance.VEHICLE_DAILY_COST[ANGKOT],
 			"pengembalian armada dikurangi biaya hari berjalan salah")
-	Lines.open(s, ANGKOT, PackedInt32Array([A, B]))
+	ok(Lines.open(s, ANGKOT, PackedInt32Array([A, B])))
 	check(s.lines[0].id != id, "id lama tidak boleh dipakai lagi")
 
 
 func test_hapus_membersihkan_rujukan() -> void:
 	for ubah: bool in [false, true]:
 		var s := _dengan_trayek()
-		Lines.open(s, BUS, PackedInt32Array([B, C]))
+		ok(Lines.open(s, BUS, PackedInt32Array([B, C])))
 		var id := s.lines[0].id
 		var lain := s.lines[1].id
 		var kena := _kelompok(s, PackedInt32Array([lain, id]))
@@ -275,14 +275,15 @@ func test_bisa_diulang() -> void:
 	var hasil: Array = []
 	for i: int in 2:
 		var s := _baru()
-		Lines.open(s, ANGKOT, PackedInt32Array([A, B]))
-		Lines.open(s, KERETA, PackedInt32Array([0, 3]))
-		Lines.open(s, BUS, PackedInt32Array([B, C]))
-		Lines.set_stops(s, 1, PackedInt32Array([A, B, C]))
-		Lines.set_fleet(s, 2, 4)
-		Lines.set_fare(s, 1, 5000)
-		Lines.set_bus_lane(s, PackedInt32Array([A, B]), true)
-		Lines.remove(s, 3)
+		s.cash = 1_000_000_000_000
+		ok(Lines.open(s, ANGKOT, PackedInt32Array([A, B])))
+		ok(Lines.open(s, KERETA, PackedInt32Array([0, 3])))
+		ok(Lines.open(s, BUS, PackedInt32Array([B, C])))
+		ok(Lines.set_stops(s, 1, PackedInt32Array([A, B, C])))
+		ok(Lines.set_fleet(s, 2, 4))
+		ok(Lines.set_fare(s, 1, 5000))
+		ok(Lines.set_bus_lane(s, PackedInt32Array([A, B]), true))
+		ok(Lines.remove(s, 3))
 		hasil.append([_cuplik(s), s.rng, s.day, s.period, s.road.duplicate(), s.low.duplicate(),
 				s.road_load.duplicate(), s.zones.map(func(z: GameState.Zone) -> Array:
 					return [z.id, z.tile, z.kind, z.size]),
@@ -304,7 +305,7 @@ func test_biaya_ubah_halte() -> void:
 	var panjang := PackedInt32Array([A, B, C])
 	var biaya: int = Lines.quote_change(s, t, panjang)
 	var kas: int = s.cash
-	Lines.set_stops(s, t.id, panjang)
+	ok(Lines.set_stops(s, t.id, panjang))
 	check(biaya == Balance.STOP_PRICE[ANGKOT] and kas - s.cash == biaya, "biaya harus sama dengan yang dibayar")
 	check(Lines.quote_change(s, t, PackedInt32Array([A, B])) == 0, "memendekkan trayek gratis")
 	check(Lines.quote_change(s, t, PackedInt32Array([A])) == 0, "halte tidak valid bernilai 0")
