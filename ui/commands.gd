@@ -126,6 +126,7 @@ func clear_selection() -> void:
 	_trayek = 0
 	_zona = -1
 	_tampilkan()
+	main.map_view.restore()
 
 
 func change_fleet(tambah: int) -> void:

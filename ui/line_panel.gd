@@ -8,6 +8,10 @@ signal remove_pressed
 signal closed
 
 const LEBAR := 420.0
+## Jarak isi ke tepi panel.
+const _SISI := 14.0
+## Lebar nilai di antara tombol kurang dan tambah.
+const _NILAI := LEBAR - 2.0 * (_SISI + UiTheme.SENTUH + UiTheme.SELA)
 ## Perubahan tarif sekali tekan, dalam rupiah.
 const _LANGKAH_TARIF := 500
 ## Menahan tombol tarif mengulang perubahan setelah jeda ini, dalam detik.
@@ -17,7 +21,8 @@ const _ULANG := 0.09
 var _kode: Label
 var _nama: Label
 var _armada: Label
-var _harga: Label
+var _jual: Label
+var _beli: Label
 var _tarif: Label
 var _penumpang: Label
 var _laba: Label
@@ -27,7 +32,7 @@ var _sisa_tahan: float
 
 func _ready() -> void:
 	custom_minimum_size.x = LEBAR
-	add_theme_stylebox_override("panel", UiTheme.box(UiTheme.KERTAS, 20, UiTheme.GARIS, Vector2(14, 8)))
+	add_theme_stylebox_override("panel", UiTheme.box(UiTheme.KERTAS, 20, UiTheme.GARIS, Vector2(_SISI, 8)))
 	var kolom := VBoxContainer.new()
 	kolom.add_theme_constant_override("separation", 6)
 	add_child(kolom)
@@ -43,10 +48,18 @@ func _ready() -> void:
 	kepala.add_child(Kit.icon_button(preload("res://ui/ikon/tutup.svg"), "Tutup panel", closed.emit, "Polos"))
 
 	_armada = Kit.label("", UiTheme.JUDUL, UiTheme.TINTA, 800)
-	_harga = Kit.label("", UiTheme.TEKS, UiTheme.TINTA_REDUP)
-	_pengatur(kolom, "Armada", _armada, _harga, fleet_changed.emit.bind(-1), fleet_changed.emit.bind(1))
+	_pengatur(kolom, "Armada", _armada, fleet_changed.emit.bind(-1), fleet_changed.emit.bind(1))
+	# Harga jual di bawah tombol kurang dan harga beli di bawah tombol tambah.
+	var harga := HBoxContainer.new()
+	kolom.add_child(harga)
+	_jual = Kit.label("", UiTheme.TEKS, UiTheme.TINTA_REDUP)
+	_beli = Kit.label("", UiTheme.TEKS, UiTheme.TINTA_REDUP)
+	_beli.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for teks: Label in [_jual, _beli]:
+		teks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		harga.add_child(teks)
 	_tarif = Kit.label("", UiTheme.JUDUL, UiTheme.TINTA, 800)
-	var tombol: Array[Button] = _pengatur(kolom, "Tarif", _tarif, null, Callable(), Callable())
+	var tombol: Array[Button] = _pengatur(kolom, "Tarif", _tarif, Callable(), Callable())
 	for i: int in 2:
 		var arah: int = -1 if i == 0 else 1
 		tombol[i].button_down.connect(_mulai_tahan.bind(arah))
@@ -72,10 +85,17 @@ func _ready() -> void:
 func show_line(s: GameState, line: GameState.Line) -> void:
 	_kode.text = UiTheme.line_code(line)
 	_kode.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.line_color(line), 12, Color.TRANSPARENT, Vector2(12, 4)))
-	_nama.text = UiTheme.line_name(line)
-	_armada.text = str(line.fleet)
-	_harga.text = "Beli %s" % Rupiah.short(Balance.VEHICLE_PRICE[line.mode])
-	_tarif.text = Rupiah.full(line.fare)
+	var isi: float = LEBAR - 2.0 * _SISI
+	Kit.fit_text(_nama, UiTheme.line_name(line), isi - UiTheme.SENTUH - 2.0 * UiTheme.SELA
+			- _kode.get_combined_minimum_size().x, UiTheme.JUDUL)
+	Kit.fit_text(_armada, str(line.fleet), _NILAI, UiTheme.JUDUL)
+	Kit.fit_text(_tarif, Rupiah.full(line.fare), _NILAI, UiTheme.JUDUL)
+	var setengah: float = (isi - UiTheme.SELA) / 2.0
+	Kit.fit_text(_jual, "Jual %s" % Rupiah.short(Lines.refund(line.mode, 1)), setengah, UiTheme.TEKS)
+	Kit.fit_text(_beli, "Beli %s" % Rupiah.short(Balance.VEHICLE_PRICE[line.mode]), setengah, UiTheme.TEKS)
+	for teks: Label in [_penumpang, _laba]:
+		teks.clip_text = true
+		teks.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var laba: int = line.income - line.cost
 	_laba.add_theme_color_override("font_color", UiTheme.TINTA)
 	var henti: String = _stopped(s, line)
@@ -126,7 +146,7 @@ static func _penuh(s: GameState, line: GameState.Line) -> bool:
 	return s.groups.any(func(g: GameState.Group) -> bool: return g.carried < 1.0 and g.lines.has(line.id))
 
 
-func _pengatur(kolom: VBoxContainer, judul: String, nilai: Label, catatan: Label, kurang: Callable,
+func _pengatur(kolom: VBoxContainer, judul: String, nilai: Label, kurang: Callable,
 		tambah: Callable) -> Array[Button]:
 	var baris := HBoxContainer.new()
 	kolom.add_child(baris)
@@ -139,8 +159,7 @@ func _pengatur(kolom: VBoxContainer, judul: String, nilai: Label, catatan: Label
 	baris.add_child(b_kurang)
 	baris.add_child(tengah)
 	baris.add_child(b_tambah)
-	for teks: Label in [Kit.label(judul, UiTheme.TEKS, UiTheme.TINTA_REDUP), nilai, catatan]:
-		if teks != null:
-			teks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			tengah.add_child(teks)
+	for teks: Label in [Kit.label(judul, UiTheme.TEKS, UiTheme.TINTA_REDUP), nilai]:
+		teks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tengah.add_child(teks)
 	return [b_kurang, b_tambah]

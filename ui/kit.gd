@@ -13,6 +13,19 @@ static func label(teks: String, ukuran: int = UiTheme.TEKS, warna: Color = UiThe
 	return hasil
 
 
+## Mengisi label tanpa melebihi `lebar`: hurufnya mengecil dari `ukuran` sampai batas teks isi,
+## lalu sisanya dipotong dengan elipsis.
+static func fit_text(teks: Label, isi: String, lebar: float, ukuran: int) -> void:
+	teks.text = isi
+	teks.clip_text = true
+	teks.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var huruf: Font = teks.get_theme_font("font")
+	while ukuran > UiTheme.TEKS and huruf.get_string_size(
+			isi, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran).x > lebar:
+		ukuran -= 1
+	teks.add_theme_font_size_override("font_size", ukuran)
+
+
 ## Label yang membungkus teksnya dalam lebar tertentu.
 static func paragraph(teks: String, lebar: float, warna: Color = UiTheme.TINTA) -> Label:
 	var hasil: Label = label(teks, UiTheme.TEKS, warna)

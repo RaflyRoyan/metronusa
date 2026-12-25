@@ -42,6 +42,7 @@ func _kepingan(teks: String, kind: Variant) -> void:
 	wadah.add_theme_stylebox_override("panel", UiTheme.box(
 			UiTheme.BAHAYA if gawat else UiTheme.PERINGATAN_MUDA, 14, Color.TRANSPARENT, Vector2(12, 6)))
 	var baris := HBoxContainer.new()
+	baris.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	baris.add_theme_constant_override("separation", 8)
 	wadah.add_child(baris)
 	var gambar: Texture2D = preload("res://ui/ikon/peringatan.svg") if gawat else UiTheme.KEJADIAN_IKON[kind]

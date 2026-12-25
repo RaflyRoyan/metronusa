@@ -26,7 +26,8 @@ var speed: int = 0
 
 var _jam := Clock.new()
 var _simpan := Autosave.new()
-var _gagal_simpan: bool
+## Pemain sudah tahu simpanan gagal, jadi tidak diperingatkan lagi sampai berhasil.
+var _tahu_gagal: bool
 ## Kejadian yang sudah diberitahukan, sebagai [jenis, hari mulai].
 var _diketahui: Array = []
 var _tepi_aman := Vector4.ZERO
@@ -63,7 +64,8 @@ func _process(delta: float) -> void:
 		var langkah: int = _jam.advance(delta, speed)
 		if langkah > 0:
 			_melangkah(langkah)
-	_lapor_simpan(_simpan.tick(delta, state))
+	_simpan.tick(delta, state)
+	_lapor_simpan()
 
 
 func _notification(what: int) -> void:
@@ -80,7 +82,8 @@ func _notification(what: int) -> void:
 
 func start_new(benih: int) -> void:
 	_masuk(Game.create(benih))
-	_lapor_simpan(_simpan.flush(state))
+	_simpan.flush(state)
+	_lapor_simpan()
 
 
 func set_speed(baru: int) -> void:
@@ -179,9 +182,7 @@ func open_menu() -> void:
 	dialogs.open("Jeda", "", [
 			["Lanjut bermain", Callable(), "Utama"],
 			["Permainan baru", _minta_baru, ""],
-			["Simpan dan ke layar awal", func() -> void:
-				_lapor_simpan(_simpan.flush(state))
-				show_start(), ""]], Callable(), true)
+			["Simpan dan ke layar awal", _simpan_dan_keluar, ""]], Callable(), true)
 
 
 ## Tombol kembali Android: batalkan alat, tutup panel, lalu menu jeda.
@@ -215,7 +216,8 @@ func _masuk(s: GameState) -> void:
 	toast.visible = false
 	chrome.visible = true
 	map_touch.visible = true
-	hint.visible = s.lines.is_empty() and s.day == 0 and not _petunjuk_selesai()
+	hint.visible = s.lines.is_empty() and not _petunjuk_selesai()
+	map_view.point_at(PackedInt32Array())
 	commands.reset()
 	arrange()
 	map_view.show_state(s)
@@ -238,19 +240,35 @@ func _ditinggalkan() -> void:
 	if state == null:
 		return
 	set_speed(0)
-	_lapor_simpan(_simpan.flush(state))
+	_simpan.flush(state)
+	_lapor_simpan()
 
 
 ## Memberi tahu sekali saat simpanan mulai gagal, bukan tiap percobaan.
-func _lapor_simpan(berhasil: bool) -> void:
-	if not berhasil and not _gagal_simpan:
-		toast.show_near("Permainan tidak bisa disimpan. Periksa ruang HP.", Vector2(size.x / 2.0, 0), map_area(false), true)
-	_gagal_simpan = not berhasil
+func _lapor_simpan() -> void:
+	if _simpan.failing and not _tahu_gagal:
+		_peringatkan_simpan()
+	_tahu_gagal = _simpan.failing
+
+
+func _peringatkan_simpan() -> void:
+	toast.show_near("Permainan tidak bisa disimpan. Periksa ruang HP.", Vector2(size.x / 2.0, 0), map_area(false), true)
+
+
+## Keluar hanya jika tersimpan, karena layar awal membuang permainan yang sedang berjalan.
+func _simpan_dan_keluar() -> void:
+	if _simpan.flush(state):
+		_tahu_gagal = false
+		show_start()
+		return
+	_tahu_gagal = true
+	_peringatkan_simpan()
 
 
 func _akhir() -> void:
 	set_speed(0)
-	_lapor_simpan(_simpan.flush(state))
+	_simpan.flush(state)
+	_lapor_simpan()
 	var teks: Array[String] = Dialogs.ending(state)
 	dialogs.open(teks[0], teks[1], [
 			["Ke layar awal", show_start, ""], ["Permainan baru", _minta_baru, "Utama"]], show_start)

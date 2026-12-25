@@ -2,8 +2,8 @@ class_name MapView extends Control
 ## Peta kota: kamera dan susunan lapisannya. Hanya membaca GameState.
 
 const _ZOOM_MAKS := 3.0
-## Pandangan awal dibanding pandangan seluruh kota.
-const _ZOOM_AWAL := 1.25
+## Ruang di sekeliling zona terluar supaya papannya tidak terpotong, dalam satuan layar.
+const _RUANG_ZONA := 32.0
 
 var zoom: float = 1.0
 ## Bagian layar yang tidak tertutup bilah dan alat, untuk memusatkan peta.
@@ -19,6 +19,8 @@ var _tanda := MapMarkers.new()
 var _state: GameState
 var _ringkasan: Array = []
 var _gerak: Tween
+## Letak peta sebelum digeser untuk panel, atau INF jika tidak ada yang perlu dikembalikan.
+var _asal := Vector2.INF
 
 
 func _ready() -> void:
@@ -34,7 +36,7 @@ func _ready() -> void:
 	resized.connect(func() -> void: _pindah(_dunia.position))
 
 
-## Menampilkan permainan ini dari awal dengan seluruh kota terlihat.
+## Menampilkan permainan ini dari awal dengan semua zona terlihat.
 func show_state(s: GameState) -> void:
 	_state = s
 	_ringkasan = []
@@ -120,13 +122,16 @@ func lines_at(titik: Vector2) -> PackedInt32Array:
 	return _garis.near((titik - _dunia.position) / zoom, 26.0 / zoom)
 
 
+## Geseran pemain. Peta tidak lagi dikembalikan saat panel ditutup.
 func pan(geser: Vector2) -> void:
 	_hentikan_gerak()
+	_asal = Vector2.INF
 	_pindah(_dunia.position + geser)
 
 
 func zoom_at(titik: Vector2, faktor: float) -> void:
 	_hentikan_gerak()
+	_asal = Vector2.INF
 	var baru: float = clampf(zoom * faktor, _zoom_min(), _ZOOM_MAKS)
 	var dunia: Vector2 = (titik - _dunia.position) / zoom
 	zoom = baru
@@ -134,12 +139,13 @@ func zoom_at(titik: Vector2, faktor: float) -> void:
 	_pindah(titik - dunia * zoom)
 
 
-## Pandangan awal: hampir seluruh kota, cukup besar untuk membaca ikonnya.
+## Pandangan awal: semua zona sebesar mungkin di dalam bagian layar yang bebas.
 func fit() -> void:
 	_hentikan_gerak()
-	zoom = _zoom_min() * _ZOOM_AWAL
+	_asal = Vector2.INF
+	zoom = _zoom_zona()
 	_dunia.scale = Vector2.ONE * zoom
-	_pindah(free_area.get_center() - Vector2.ONE * MapGeometry.SIZE * zoom / 2.0)
+	_pindah(free_area.get_center() - _kotak_zona().get_center() * zoom)
 
 
 ## Menggeser peta secukupnya supaya petak-petak ini tidak tertutup panel.
@@ -157,12 +163,31 @@ func reveal(tiles: PackedInt32Array, area: Rect2) -> void:
 			geser[sumbu] = area.position[sumbu] - kotak.position[sumbu]
 	if geser.is_zero_approx():
 		return
+	if not _asal.is_finite():
+		_asal = _dunia.position
+	_geser_ke(_dunia.position + geser)
+
+
+## Mengembalikan peta ke letaknya sebelum digeser reveal(), kecuali pemain sudah menggesernya.
+func restore() -> void:
+	if not _asal.is_finite():
+		return
+	_geser_ke(_asal)
+	if _gerak != null and _gerak.is_running():
+		# Letak asal baru dilupakan setelah sampai, supaya panel yang dibuka di tengah jalan
+		# tetap kembali ke tempat yang sama.
+		_gerak.tween_callback(func() -> void: _asal = Vector2.INF)
+	else:
+		_asal = Vector2.INF
+
+
+func _geser_ke(tujuan: Vector2) -> void:
 	_hentikan_gerak()
 	if Kit.reduce_motion():
-		pan(geser)
+		_pindah(tujuan)
 		return
 	_gerak = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_gerak.tween_method(_pindah, _dunia.position, _dunia.position + geser, 0.25)
+	_gerak.tween_method(_pindah, _dunia.position, tujuan, 0.25)
 
 
 func _hentikan_gerak() -> void:
@@ -171,7 +196,23 @@ func _hentikan_gerak() -> void:
 
 
 func _zoom_min() -> float:
-	return minf(free_area.size.x, free_area.size.y) / MapGeometry.SIZE
+	return minf(minf(free_area.size.x, free_area.size.y) / MapGeometry.SIZE, _zoom_zona())
+
+
+func _zoom_zona() -> float:
+	var muat: Vector2 = (free_area.size - Vector2.ONE * 2.0 * _RUANG_ZONA) / _kotak_zona().size
+	return clampf(minf(muat.x, muat.y), 0.1, _ZOOM_MAKS)
+
+
+## Kotak dunia yang memuat pusat semua zona.
+func _kotak_zona() -> Rect2:
+	if _state == null or _state.zones.is_empty():
+		return Rect2(0, 0, MapGeometry.SIZE, MapGeometry.SIZE)
+	var kotak := Rect2(MapGeometry.center(_state.zones[0].tile), Vector2.ZERO)
+	for z: GameState.Zone in _state.zones:
+		kotak = kotak.expand(MapGeometry.center(z.tile))
+	# Zona yang berhimpitan atau segaris tidak boleh membuat pembagian dengan nol.
+	return kotak.grow(1.0)
 
 
 ## Kota selalu menyisakan sebagian di tengah layar, jadi pemain tidak bisa tersesat.
@@ -185,5 +226,5 @@ func _pindah(posisi: Vector2) -> void:
 func _hash_trayek() -> int:
 	var data: Array = []
 	for line: GameState.Line in _state.lines:
-		data.append([line.id, line.stops, line.fleet > 0])
+		data.append([line.id, line.stops, line.path, line.fleet > 0])
 	return data.hash()

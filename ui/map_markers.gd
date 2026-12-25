@@ -108,19 +108,29 @@ func _segi(titik: Vector2, jari: float, sisi: int, warna: Color) -> void:
 	draw_polyline(sudut, warna, 1.5, true)
 
 
-## Kode trayek di ujung awalnya, digeser supaya dua trayek dari halte yang sama tidak menumpuk.
-func _kode(line: GameState.Line) -> void:
+## Tempat kode trayek: di bawah halte awalnya, atau di atas jika di bawah ada zona. Digeser
+## supaya dua trayek dari halte yang sama tidak menumpuk.
+func code_rect(line: GameState.Line) -> Rect2:
 	var urutan: int = 0
 	for lain: GameState.Line in _state.lines:
 		if lain.id < line.id and lain.stops[0] == line.stops[0]:
 			urutan += 1
+	var lebar: float = _huruf.get_string_size(
+			UiTheme.line_code(line), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 14.0
+	var halte: Vector2 = view.screen_of(line.stops[0])
+	var bawah := Rect2(halte + Vector2(-lebar / 2.0, 12.0 + urutan * 28.0), Vector2(lebar, 26.0))
+	for z: GameState.Zone in _state.zones:
+		if bawah.grow(radius(z) * 0.5).has_point(view.screen_of(z.tile)):
+			return Rect2(bawah.position - Vector2(0, 50.0 + urutan * 56.0), bawah.size)
+	return bawah
+
+
+func _kode(line: GameState.Line) -> void:
 	var teks: String = UiTheme.line_code(line)
-	var lebar: float = _huruf.get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 14.0
-	var titik: Vector2 = view.screen_of(line.stops[0]) + Vector2(-lebar / 2.0, 12.0 + urutan * 28.0)
-	var kotak := Rect2(titik, Vector2(lebar, 26.0))
+	var kotak: Rect2 = code_rect(line)
 	draw_style_box(UiTheme.box(Color.WHITE, 9), kotak.grow(2.0))
 	draw_style_box(UiTheme.box(UiTheme.line_color(line), 7), kotak)
-	draw_string(_huruf, titik + Vector2(7.0, 20.0), teks, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	draw_string(_huruf, kotak.position + Vector2(7.0, 20.0), teks, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 
 
 func _ikon(gambar: Texture2D, titik: Vector2, sisi: float) -> void:

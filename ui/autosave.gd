@@ -5,6 +5,9 @@ const _JEDA := 1.0
 
 var path: String = SaveStore.DEFAULT_PATH
 
+## Benar sejak penyimpanan gagal sampai ada yang benar-benar berhasil.
+var failing: bool
+
 var _perlu: bool
 var _sejak: float = _JEDA
 
@@ -13,17 +16,17 @@ func request() -> void:
 	_perlu = true
 
 
-## Dipanggil tiap bingkai. Mengembalikan false jika penyimpanan gagal.
-func tick(delta: float, s: GameState) -> bool:
+## Dipanggil tiap bingkai.
+func tick(delta: float, s: GameState) -> void:
 	_sejak += delta
-	if not _perlu or _sejak < _JEDA:
-		return true
-	return flush(s)
+	if _perlu and _sejak >= _JEDA:
+		flush(s)
 
 
-## Menyimpan sekarang juga.
+## Menyimpan sekarang juga. Mengembalikan false jika gagal.
 func flush(s: GameState) -> bool:
 	_sejak = 0.0
 	# Yang gagal dicoba lagi satu detik kemudian.
-	_perlu = not SaveStore.save(s, path)
-	return not _perlu
+	failing = not SaveStore.save(s, path)
+	_perlu = failing
+	return not failing

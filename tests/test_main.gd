@@ -326,3 +326,205 @@ func _seret(jari: int, titik: Vector2) -> void:
 	event.index = jari
 	event.position = titik
 	tree.root.push_input(event)
+
+
+func test_rute_baru_setelah_banjir_tergambar() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	var s: GameState = main.state
+	Lines.open(s, GameState.Mode.BUS, PackedInt32Array([18 * L + 9, 25 * L + 9]))
+	var line: GameState.Line = s.lines[0]
+	Events.start(s, GameState.EventKind.BANJIR)
+	main.refresh()
+	check(not Transit.is_running(s, line), "banjir harus memutus trayek ini")
+	var lama: PackedInt32Array = line.path
+	main.commands.select_line(line.id)
+	main.commands.edit_stops()
+	main.commands.confirm()
+	check(line.stops == PackedInt32Array([18 * L + 9, 25 * L + 9]) and line.path != lama, "halte sama, rute memutar")
+	check(Transit.is_running(s, line), "trayek harus jalan lagi")
+	await tree.create_timer(0.4).timeout
+	var petak: int = 21 * L + 4
+	check(line.path.has(petak), "rute baru lewat jalan layang")
+	check(main.map_view.lines_at(main.map_view.screen_of(petak)).has(line.id), "peta harus memakai rute baru")
+	await _tutup(main)
+
+
+func test_panel_tidak_melebar() -> void:
+	for ukuran: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		tree.root.size = ukuran
+		var main: Main = await _buka()
+		main.start_new(5)
+		_buka_trayek(main, GameState.Mode.ANGKOT)
+		var line: GameState.Line = main.state.lines[0]
+		line.id = 128
+		line.fleet = Balance.MAX_FLEET
+		line.fare = Balance.MAX_FARE
+		line.riders = 9_999_999
+		line.income = 0
+		line.cost = 999_900_000_000
+		main.state.day = 3
+		for g: GameState.Group in main.state.groups:
+			g.lines = PackedInt32Array([128])
+			g.carried = 0.5
+		main.commands.select_line(128)
+		for mode: int in 3:
+			line.mode = mode as GameState.Mode
+			main.refresh()
+			_periksa_panel(main, main.line_panel, "trayek moda %d" % mode)
+			await tree.process_frame
+			_periksa_panel(main, main.line_panel, "trayek moda %d" % mode)
+		for z: GameState.Zone in main.state.zones:
+			main.commands.select_zone(z.id)
+			await tree.process_frame
+			_periksa_panel(main, main.zone_panel, "zona %d" % z.id)
+		await _tutup(main)
+
+
+func test_harga_jual_dan_beli() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	_buka_trayek(main, GameState.Mode.BUS)
+	var teks: String = _semua_teks(main.line_panel)
+	check(teks.contains("Beli " + Rupiah.short(Balance.VEHICLE_PRICE[GameState.Mode.BUS])), "harga beli: " + teks)
+	check(teks.contains("Jual " + Rupiah.short(Lines.refund(GameState.Mode.BUS, 1))), "harga jual: " + teks)
+	await _tutup(main)
+
+
+func test_gagal_simpan_tidak_membuang_permainan() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main._simpan.path = "user://tidak_ada/x.json"
+	# Peringatan pertama sudah lewat, jadi penolakan keluar harus tetap beralasan.
+	main._ditinggalkan()
+	main.toast.visible = false
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	check(main.state != null and not main.start_screen.visible, "harus tetap di permainan")
+	check(main.toast.is_visible_in_tree(), "alasannya harus terlihat")
+	main._simpan.path = SIMPANAN
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	check(main.start_screen.visible, "setelah bisa disimpan boleh keluar")
+	await _tutup(main)
+
+
+func test_gagal_simpan_diperingatkan_sekali() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main._simpan.path = "user://tidak_ada/x.json"
+	main._simpan.request()
+	var jumlah: int = 0
+	for i: int in 50:
+		main._process(0.1)
+		if main.toast.visible:
+			jumlah += 1
+			main.toast.visible = false
+	check(jumlah == 1, "diperingatkan %d kali dalam 5 detik" % jumlah)
+	main._simpan.path = SIMPANAN
+	main._process(1.1)
+	main._simpan.path = "user://tidak_ada/x.json"
+	main._simpan.request()
+	main._process(1.1)
+	check(main.toast.visible, "gagal lagi setelah berhasil harus diperingatkan lagi")
+	await _tutup(main)
+
+
+func test_petunjuk_setelah_lanjutkan() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main.commands.pick_tool(GameState.Mode.ANGKOT)
+	Game.end_day(main.state)
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	_tekan(main, "Lanjutkan")
+	check(main.hint.visible, "belum punya trayek berarti petunjuk tetap ada")
+	check(main.map_view._tanda._tunjuk.is_empty(), "cincin zona lama harus hilang")
+	main.commands.pick_tool(GameState.Mode.ANGKOT)
+	check(not main.map_view._tanda._tunjuk.is_empty(), "cincin muncul lagi di langkahnya")
+	# Trayek sudah ada, jadi petunjuk tidak muncul dan cincinnya tidak boleh tertinggal.
+	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([9 * L + 9, 9 * L + 14]))
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	_tekan(main, "Lanjutkan")
+	check(not main.hint.visible and main.map_view._tanda._tunjuk.is_empty(), "tidak ada sisa petunjuk")
+	await _tutup(main)
+
+
+func test_semua_zona_terlihat_di_awal() -> void:
+	for ukuran: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		tree.root.size = ukuran
+		var main: Main = await _buka()
+		main.start_new(5)
+		await tree.process_frame
+		var bebas: Rect2 = main.map_area()
+		for z: GameState.Zone in main.state.zones:
+			var jari: float = main.map_view._tanda.radius(z)
+			var kotak := Rect2(main.map_view.screen_of(z.tile), Vector2.ZERO).grow(jari)
+			check(bebas.encloses(kotak), "%s zona %d di %s, bebas %s" % [ukuran, z.id, kotak, bebas])
+		await _tutup(main)
+
+
+func test_peta_kembali_setelah_panel_ditutup() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([14 * L + 14, 11 * L + 29]))
+	main.refresh()
+	var id: int = main.state.lines[0].id
+	var awal: Vector2 = main.map_view.screen_of(0)
+	main.commands.select_line(id)
+	await tree.create_timer(0.4).timeout
+	check(main.map_view.screen_of(0).distance_to(awal) > 20.0, "peta bergeser agar trayek terlihat")
+	main.commands.select_zone(3)
+	await tree.create_timer(0.4).timeout
+	main.commands.clear_selection()
+	await tree.create_timer(0.4).timeout
+	check(main.map_view.screen_of(0).distance_to(awal) < 1.0, "peta harus kembali")
+	# Setelah pemain menggeser sendiri, peta tidak boleh direbut.
+	main.commands.select_line(id)
+	await tree.create_timer(0.4).timeout
+	main.map_view.pan(Vector2(-30, 0))
+	var pilihan: Vector2 = main.map_view.screen_of(0)
+	main.commands.clear_selection()
+	await tree.create_timer(0.4).timeout
+	check(main.map_view.screen_of(0).distance_to(pilihan) < 1.0, "geseran pemain harus dihormati")
+	await _tutup(main)
+
+
+func test_ketukan_menembus_kepingan_kejadian() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	Events.start(main.state, GameState.EventKind.MUDIK)
+	main.refresh()
+	main.toast.visible = false
+	main.hint.visible = false
+	await tree.process_frame
+	var ketukan: Array[Vector2] = []
+	main.map_touch.tapped.connect(func(t: Vector2) -> void: ketukan.append(t))
+	var titik: Vector2 = (main.status_strip.get_child(0) as Control).get_global_rect().get_center()
+	_sentuh(0, titik, true)
+	_sentuh(0, titik, false)
+	check(ketukan.size() == 1, "ketukan di kepingan harus sampai ke peta")
+	await _tutup(main)
+
+
+func _periksa_panel(main: Main, panel: Control, nama: String) -> void:
+	var kanan: float = main.chrome.global_position.x + main.chrome.size.x
+	var kotak: Rect2 = panel.get_global_rect()
+	check(kotak.end.x <= kanan - 11.5 and kotak.end.y <= main.size.y, "%s: panel %s" % [nama, kotak])
+	check(panel.get_combined_minimum_size().x <= LinePanel.LEBAR, "%s: lebar minimum %s" % [
+			nama, panel.get_combined_minimum_size().x])
+
+
+func test_kode_trayek_tidak_menutupi_zona() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	# Rumah (12, 30) tepat di bawah halte awal ini.
+	Lines.open(main.state, GameState.Mode.BUS, PackedInt32Array([29 * L + 12, 25 * L + 9]))
+	main.refresh()
+	var tanda: MapMarkers = main.map_view._tanda
+	var kotak: Rect2 = tanda.code_rect(main.state.lines[0])
+	for z: GameState.Zone in main.state.zones:
+		var pusat: Vector2 = main.map_view.screen_of(z.tile)
+		check(not kotak.has_point(pusat), "kode %s menutupi zona %d" % [kotak, z.id])
+	await _tutup(main)
