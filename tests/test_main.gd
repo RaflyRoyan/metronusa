@@ -716,6 +716,7 @@ func test_cara_bermain() -> void:
 		var teks: String = _semua_teks(main.dialogs)
 		for isi: String in ["%d%%" % roundi(Balance.WIN_SHARE * 100.0), "rata-rata %d hari" % Balance.HISTORY_DAYS,
 				"10 tahun", "Kas minus %d hari" % Balance.BANKRUPT_DAYS, "%d%%" % roundi(Balance.JAM_SPEED * 100.0),
+				"Terakhir", "ruang kendaraan lain berkurang", "Gabungkan bus dan kereta",
 				"Angkot", "Bus", "Kereta", "Jalur", "arif", "%d kendaraan" % Balance.MAX_FLEET,
 				Rupiah.short(Balance.MONTHLY_SUBSIDY)]:
 			check(teks.contains(isi), "aturan harus memuat %s: %s" % [isi, teks])
@@ -830,9 +831,8 @@ func test_penjelasan_benar_saat_jeda() -> void:
 	main.commands.select_zone(g.from)
 	teks = _semua_teks(main.zone_panel)
 	check(teks.contains("tidak ada trayek"), "trayek dihapus: " + teks)
-	main.set_speed(1)
-	main._process(0.25)
-	check(_kelompok_tampil(main, g) == main.state.groups[_nomor(main, g)], "setelah melangkah memakai data simulasi")
+	_jalankan(main, 2 * Balance.REFRESH_SLOTS)
+	check(_kelompok_tampil(main, g) == main.state.groups[_nomor(main, g)], "setelah semua rute dihitung ulang memakai data simulasi")
 	await _tutup(main)
 
 
@@ -1029,3 +1029,66 @@ func _jalankan(main: Main, langkah: int) -> void:
 	for i: int in langkah:
 		main._process(0.25)
 	main.set_speed(0)
+
+
+## Simulasi menghitung ulang rute bergiliran, jadi rute baru butuh beberapa langkah.
+func test_penjelasan_tetap_benar_setelah_melangkah() -> void:
+	for benih: int in [1, 2, 3]:
+		var hasil: Array[String] = []
+		for dengan_panel: bool in [true, false]:
+			var main: Main = await _buka()
+			main.start_new(benih)
+			var g: GameState.Group = _buka_trayek_petunjuk(main)
+			main.commands.clear_selection()
+			if dengan_panel:
+				main.commands.select_zone(g.from)
+			for i: int in 4 * Balance.REFRESH_SLOTS:
+				_jalankan(main, 1)
+				if dengan_panel:
+					var teks: String = _semua_teks(main.zone_panel)
+					check(not teks.contains("tidak ada trayek"), "seed %d langkah %d: %s" % [benih, i + 1, teks])
+			hasil.append(SaveStore.to_text(main.state))
+			await _tutup(main)
+		check(hasil[0] == hasil[1], "seed %d: panel tidak boleh mengubah permainan" % benih)
+
+
+func test_layar_menyala_hanya_saat_berjalan() -> void:
+	var main: Main = await _buka()
+	main._process(0.0)
+	check(not main.keeps_screen_on, "layar awal boleh tidur")
+	main.start_new(5)
+	main.set_speed(4)
+	main._process(0.0)
+	check(main.keeps_screen_on, "waktu berjalan")
+	main.open_menu()
+	main._process(0.0)
+	check(not main.keeps_screen_on, "menu jeda boleh tidur")
+	main.go_back()
+	main._process(0.0)
+	check(main.keeps_screen_on, "berjalan lagi")
+	main.show_start()
+	main._process(0.0)
+	check(not main.keeps_screen_on, "kembali ke layar awal")
+	await _tutup(main)
+
+
+func test_peringatan_kas_tidak_berulang() -> void:
+	var main: Main = await _buka()
+	for permainan: int in 2:
+		main.start_new(5)
+		main.state.cash = -1_000_000_000_000
+		main.set_speed(1)
+		main._process(1.0)
+		check(main.state.negative_days == 1 and main.dialogs.visible, "minus pertama menjeda, permainan %d" % permainan)
+		main.go_back()
+		# Kas sempat plus lalu minus lagi.
+		main.state.negative_days = 0
+		main.set_speed(1)
+		main._process(1.0)
+		check(main.state.negative_days == 1 and main.speed == 1 and not main.dialogs.visible, "minus lagi tidak menjeda")
+		main.state.negative_days = 9
+		main._process(1.0)
+		check(main.state.negative_days == 10 and main.speed == 0 and main.dialogs.visible, "berhenti lagi di hari ke-10")
+		check(_semua_teks(main.dialogs).contains("%d hari" % (Balance.BANKRUPT_DAYS - 10)), "sisa hari")
+		main.go_back()
+	await _tutup(main)

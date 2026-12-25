@@ -16,9 +16,10 @@ static func content(s: GameState) -> Control:
 	_baris(kiri, preload("res://ui/ikon/centang.svg"), UiTheme.UNTUNG,
 			"Dalam %d tahun, %d%% warga naik angkutan umum (rata-rata %d hari)" % [
 			TopBar.TAHUN_MAKS, roundi(Balance.WIN_SHARE * 100.0), Balance.HISTORY_DAYS])
+	_baris(kiri, preload("res://ui/ikon/lapisan.svg"), UiTheme.TINTA, "Gabungkan bus dan kereta")
 	_bagian(kiri, "Kalah")
 	_baris(kiri, gawat, UiTheme.BAHAYA, "Kas minus %d hari berturut-turut" % Balance.BANKRUPT_DAYS)
-	_baris(kiri, gawat, UiTheme.BAHAYA, "Laju jalan di bawah %d%% selama %d hari berturut-turut. Sekarang %d%%" % [
+	_baris(kiri, gawat, UiTheme.BAHAYA, "Laju jalan di bawah %d%% selama %d hari berturut-turut. Terakhir %d%%" % [
 			roundi(Balance.JAM_SPEED * 100.0), Balance.JAM_DAYS, floori(s.avg_speed * 100.0)])
 	_bagian(kiri, "Uang")
 	_baris(kiri, tambah, UiTheme.TINTA, "Subsidi %s per bulan, belum termasuk di hasil harian" % Rupiah.short(Balance.MONTHLY_SUBSIDY))
@@ -30,13 +31,12 @@ static func content(s: GameState) -> Control:
 		"Angkot: murah, muat %d, ikut macet" % muat[GameState.Mode.ANGKOT],
 		"Bus: muat %d, lambat, ikut macet" % muat[GameState.Mode.BUS],
 		"Kereta: muat %d, cepat, bebas macet, tetapi mahal" % muat[GameState.Mode.KERETA],
-		"Jalur khusus: bus bebas macet, jalan lain menyempit. %s per petak" % Rupiah.short(Balance.BUS_LANE_PRICE),
+		"Jalur khusus: bus bebas macet, ruang kendaraan lain berkurang. %s per petak" % Rupiah.short(Balance.BUS_LANE_PRICE),
 	]
 	for i: int in moda.size():
 		_baris(kanan, UiTheme.MODA_IKON[i], UiTheme.TINTA, moda[i])
 	_baris(kanan, tambah, UiTheme.TINTA, "Naikkan tarif sedikit demi sedikit. Terlalu mahal, orang naik motor")
 	_baris(kanan, tambah, UiTheme.TINTA, "Paling banyak %d kendaraan per trayek" % Balance.MAX_FLEET)
-	_baris(kanan, preload("res://ui/ikon/lapisan.svg"), UiTheme.TINTA, "Gabungkan bus dan kereta")
 	return kolom
 
 

@@ -2,13 +2,15 @@ class_name Main extends Control
 ## Putaran permainan: waktu, simpanan, tata letak, dan perpindahan layar.
 
 const _TEPI := 12.0
-## Macet total menghentikan waktu lagi setelah sekian hari berturut-turut.
-const _MACET_LAGI := 10
+## Hitungan mundur kekalahan menghentikan waktu lagi setelah sekian hari berturut-turut.
+const _HARI_LAGI := 10
 
 var save_path: String = SaveStore.DEFAULT_PATH
 var settings_path: String = "user://setelan.cfg"
 var state: GameState
 var speed: int = 0
+## Layar HP dijaga menyala. Nilai awalnya sama dengan bawaan Godot.
+var keeps_screen_on: bool = true
 
 @onready var map_view: MapView = $Peta
 @onready var map_touch: MapTouch = $Sentuhan
@@ -33,7 +35,8 @@ var _simpan := Autosave.new()
 var forecast := Forecast.new()
 ## Pemain sudah tahu simpanan gagal, jadi tidak diperingatkan lagi sampai berhasil.
 var _tahu_gagal: bool
-## Macet total sudah pernah menghentikan waktu di permainan ini.
+## Kas minus dan macet total sudah pernah menghentikan waktu di permainan ini.
+var _tahu_minus: bool
 var _tahu_macet: bool
 ## Kejadian yang sudah diberitahukan, sebagai [jenis, hari mulai].
 var _diketahui: Array = []
@@ -66,6 +69,7 @@ func _process(delta: float) -> void:
 		# Memutar HP ke sisi sebaliknya memindahkan poni tanpa mengubah ukuran layar.
 		if SafeArea.current(size) != _tepi_aman:
 			arrange()
+	_atur_layar_menyala()
 	if state == null:
 		return
 	# Kendaraan di peta ikut berhenti selama kartu terbuka.
@@ -101,9 +105,15 @@ func set_speed(baru: int) -> void:
 	_jam = Clock.new()
 	map_view.set_speed(speed)
 	top_bar.show_speed(speed)
-	# HP boleh meredup dan tidur selama permainan dijeda.
-	DisplayServer.screen_set_keep_on(speed > 0)
 	_perbarui_petunjuk()
+
+
+## HP boleh meredup dan tidur selama waktu tidak berjalan.
+func _atur_layar_menyala() -> void:
+	var menyala: bool = state != null and speed > 0 and not dialogs.visible
+	if menyala != keeps_screen_on:
+		keeps_screen_on = menyala
+		DisplayServer.screen_set_keep_on(menyala)
 
 
 ## Menampilkan state terbaru di semua bagian layar.
@@ -230,6 +240,7 @@ func _masuk(s: GameState) -> void:
 		show_start()
 		return
 	state = s
+	_tahu_minus = false
 	_tahu_macet = false
 	# Simpanan bisa dibuat setelah perintah tetapi sebelum waktu berjalan.
 	forecast.mark()
@@ -262,11 +273,12 @@ func _melangkah(langkah: int) -> void:
 		var lama: int = state.jam_days
 		Game.step(state)
 		line_hint.observe(state)
-		kas = minus == 0 and state.negative_days == 1
-		macet = state.jam_days != lama and (state.jam_days == _MACET_LAGI or (state.jam_days == 1 and not _tahu_macet))
+		forecast.step()
+		kas = _perlu_diperingatkan(minus, state.negative_days, _tahu_minus)
+		macet = _perlu_diperingatkan(lama, state.jam_days, _tahu_macet)
 		if kas or macet:
 			break
-	forecast.clear()
+	_tahu_minus = _tahu_minus or kas
 	_tahu_macet = _tahu_macet or macet
 	@warning_ignore("integer_division")
 	if state.day / Balance.DAYS_PER_MONTH != bulan:
@@ -274,6 +286,12 @@ func _melangkah(langkah: int) -> void:
 	refresh()
 	if (kas or macet) and state.result == GameState.Result.MAIN:
 		_peringatkan_kalah(kas, macet)
+
+
+## Benar pada hitungan mundur pertama, lalu hanya jika hitungannya sampai _HARI_LAGI, supaya kas
+## atau laju di sekitar batas tidak menghentikan waktu berulang kali.
+static func _perlu_diperingatkan(lama: int, kini: int, tahu: bool) -> bool:
+	return kini != lama and (kini == _HARI_LAGI or (kini == 1 and not tahu))
 
 
 ## Menghentikan waktu saat hitungan mundur kekalahan mulai, karena pada 4x sisanya hanya beberapa detik.
