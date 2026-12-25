@@ -10,8 +10,8 @@ const JALAN: Array[Vector4i] = [
 	Vector4i(2, 9, 19, 9), Vector4i(19, 8, 29, 8), Vector4i(2, 14, 29, 14),
 	Vector4i(9, 18, 27, 18),
 	# Jalan selatan.
-	Vector4i(3, 25, 10, 25), Vector4i(10, 24, 10, 25), Vector4i(10, 24, 16, 24),
-	Vector4i(16, 24, 16, 26), Vector4i(16, 26, 27, 26), Vector4i(4, 29, 14, 29),
+	Vector4i(3, 25, 9, 25), Vector4i(9, 24, 21, 24),
+	Vector4i(21, 26, 27, 26), Vector4i(4, 29, 14, 29),
 	# Jalan membujur.
 	Vector4i(4, 3, 4, 29), Vector4i(9, 3, 9, 29), Vector4i(14, 5, 14, 24),
 	Vector4i(19, 5, 19, 20), Vector4i(19, 20, 21, 20), Vector4i(21, 20, 21, 26),
@@ -63,12 +63,12 @@ static func create(s: GameState) -> void:
 	s.road_load.resize(petak)
 
 	for ruas: Vector4i in JALAN:
-		for y in range(ruas.y, ruas.w + 1):
-			for x in range(ruas.x, ruas.z + 1):
+		for y: int in range(ruas.y, ruas.w + 1):
+			for x: int in range(ruas.x, ruas.z + 1):
 				s.road[y * lebar + x] = 1
 	for daerah: Rect2i in SUNGAI:
-		for y in range(daerah.position.y, daerah.end.y):
-			for x in range(daerah.position.x, daerah.end.x):
+		for y: int in range(daerah.position.y, daerah.end.y):
+			for x: int in range(daerah.position.x, daerah.end.x):
 				if x != KOLOM_LAYANG:
 					s.low[y * lebar + x] = 1
 
@@ -85,7 +85,7 @@ static func create(s: GameState) -> void:
 ## Pertumbuhan satu bulan: tiap zona membesar 0,5 sampai 1,5 kali rata-rata.
 static func grow(s: GameState) -> void:
 	for zona: GameState.Zone in s.zones:
-		zona.size *= 1.0 + Balance.GROWTH_PER_MONTH * (0.5 + Rng.next(s))
+		zona.size *= 1.0 + Balance.GROWTH_PER_MONTH * (Balance.GROWTH_SPREAD_MIN + Rng.next(s))
 
 
 ## Petak jalan terbuka bernomor terkecil di sebelah `tile`, atau -1.
@@ -100,12 +100,6 @@ static func road_next_to(s: GameState, tile: int) -> int:
 		tile + lebar,
 	]
 	for t: int in calon:
-		if t >= 0 and t < s.road.size() and s.road[t] == 1 and not _kebanjiran(s, t):
+		if t >= 0 and t < s.road.size() and s.road[t] == 1 and not Roads.is_closed(s, t):
 			return t
 	return -1
-
-
-static func _kebanjiran(s: GameState, tile: int) -> bool:
-	return s.events.any(func(e: GameState.Event) -> bool:
-		return e.kind == GameState.EventKind.BANJIR and e.start_day <= s.day \
-				and s.day < e.end_day and e.tiles.has(tile))

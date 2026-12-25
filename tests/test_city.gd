@@ -69,8 +69,31 @@ func test_banjir_tidak_memutus_semua_zona() -> void:
 		if s.low[t] == 1:
 			rendah.append(t)
 	s.events.append(_banjir(rendah, 0, 1))
+	var kering := {}
+	for t in 1024:
+		if s.road[t] == 1 and s.low[t] == 0:
+			kering[t] = true
+	var awal: int = kering.keys()[0]
+	var antre: Array[int] = [awal]
+	var jaringan := {awal: true}
+	while not antre.is_empty():
+		for t in _tetangga(antre.pop_back()):
+			if kering.has(t) and not jaringan.has(t):
+				jaringan[t] = true
+				antre.append(t)
+	check(jaringan.size() == kering.size(),
+			"ada %d petak jalan kering yang terpisah" % (kering.size() - jaringan.size()))
 	for z in s.zones:
-		check(CityMap.road_next_to(s, z.tile) >= 0, "zona %d tanpa jalan kering di sebelahnya" % z.id)
+		check(_tetangga(z.tile).any(func(t: int) -> bool: return jaringan.has(t)),
+				"zona %d tidak menyentuh jaringan jalan kering" % z.id)
+
+
+func test_tanpa_blok_jalan() -> void:
+	var s := _kota()
+	for t in 1024 - 32:
+		if t % 32 < 31:
+			check(s.road[t] + s.road[t + 1] + s.road[t + 32] + s.road[t + 33] < 4,
+					"blok jalan 2x2 di petak %d" % t)
 
 
 func test_peta_tidak_bergantung_acak() -> void:
