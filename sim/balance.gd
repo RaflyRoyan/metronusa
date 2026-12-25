@@ -22,6 +22,17 @@ const CONGESTION_FACTOR := 0.15
 const CONGESTION_POWER := 4.0
 const MAX_SLOWDOWN := 20.0
 
+## Jarak jalan kaki dihitung Manhattan, dalam petak.
+const WALK_MINUTES := 3.0
+## Jarak jalan kaki terjauh dari zona ke halte, dan antarhalte saat transit.
+const MAX_STOP_WALK := 4
+const MAX_TRANSFER_WALK := 2
+const MAX_TRANSFERS := 2
+## Menit tambahan yang dirasakan tiap kali transit.
+const TRANSFER_PENALTY := 8.0
+## Nilai satu menit dalam rupiah, untuk mengubah tarif menjadi waktu.
+const RUPIAH_PER_MINUTE := 500.0
+
 ## Kas awal, dalam rupiah.
 const START_CASH := 20_000_000_000
 

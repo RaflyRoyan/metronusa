@@ -6,6 +6,12 @@ const _KAS_KURANG := "Kas tidak cukup"
 const _TIDAK_ADA := "Trayek tidak ditemukan"
 
 
+## Hasil pemeriksaan halte: alasan penolakan, atau petak yang dilalui jika `alasan` kosong.
+class _Rencana:
+	var alasan: String
+	var path: PackedInt32Array
+
+
 static func find(s: GameState, id: int) -> GameState.Line:
 	for line: GameState.Line in s.lines:
 		if line.id == id:
@@ -15,24 +21,24 @@ static func find(s: GameState, id: int) -> GameState.Line:
 
 ## Harga halte, rel (kereta saja), dan kendaraan pertama. 0 jika halte tidak valid.
 static func quote(s: GameState, mode: int, stops: PackedInt32Array) -> int:
-	if _check_stops(s, mode, stops) != "":
+	var rencana: _Rencana = _plan(s, mode, stops)
+	if rencana.alasan != "":
 		return 0
-	return _price(mode, stops.size(), _route(s, mode, stops).size())
+	return _price(mode, stops.size(), rencana.path.size())
 
 
 static func open(s: GameState, mode: int, stops: PackedInt32Array) -> String:
-	var alasan: String = _check_stops(s, mode, stops)
-	if alasan != "":
-		return alasan
-	var path: PackedInt32Array = _route(s, mode, stops)
-	var biaya: int = _price(mode, stops.size(), path.size())
+	var rencana: _Rencana = _plan(s, mode, stops)
+	if rencana.alasan != "":
+		return rencana.alasan
+	var biaya: int = _price(mode, stops.size(), rencana.path.size())
 	if biaya > s.cash:
 		return _KAS_KURANG
 	var line := GameState.Line.new()
 	line.id = s.next_line_id
 	line.mode = mode as GameState.Mode
 	line.stops = stops.duplicate()
-	line.path = path
+	line.path = rencana.path
 	line.fleet = 1
 	line.fare = Balance.DEFAULT_FARE[mode]
 	line.opened_day = s.day
@@ -47,16 +53,15 @@ static func set_stops(s: GameState, id: int, stops: PackedInt32Array) -> String:
 	var line: GameState.Line = find(s, id)
 	if line == null:
 		return _TIDAK_ADA
-	var alasan: String = _check_stops(s, line.mode, stops)
-	if alasan != "":
-		return alasan
-	var path: PackedInt32Array = _route(s, line.mode, stops)
+	var rencana: _Rencana = _plan(s, line.mode, stops)
+	if rencana.alasan != "":
+		return rencana.alasan
 	# Harga lama dihitung dari data trayek, karena halte lamanya bisa saja sedang kebanjiran.
-	var biaya: int = maxi(0, _price(line.mode, stops.size(), path.size())
+	var biaya: int = maxi(0, _price(line.mode, stops.size(), rencana.path.size())
 			- _price(line.mode, line.stops.size(), line.path.size()))
 	if biaya > 0 and biaya > s.cash:
 		return _KAS_KURANG
-	line.path = path
+	line.path = rencana.path
 	line.stops = stops.duplicate()
 	s.cash -= biaya
 	_forget(s, id)
@@ -118,6 +123,19 @@ static func set_bus_lane(s: GameState, tiles: PackedInt32Array, on: bool) -> Str
 	return ""
 
 
+static func _plan(s: GameState, mode: int, stops: PackedInt32Array) -> _Rencana:
+	var rencana := _Rencana.new()
+	rencana.alasan = _check_stops(s, mode, stops)
+	if rencana.alasan != "":
+		return rencana
+	rencana.path = _route(s, mode, stops)
+	# Hanya rute jalan yang bisa kosong. Rel selalu tersambung.
+	if rencana.path.is_empty():
+		rencana.alasan = "Tidak ada jalan yang menghubungkan halte"
+	return rencana
+
+
+## Pemeriksaan halte satu per satu, tanpa mencari rute.
 static func _check_stops(s: GameState, mode: int, stops: PackedInt32Array) -> String:
 	if not GameState.Mode.values().has(mode):
 		return "Jenis angkutan tidak dikenal"
@@ -135,8 +153,6 @@ static func _check_stops(s: GameState, mode: int, stops: PackedInt32Array) -> St
 			return "Halte harus berada di jalan"
 		if Roads.is_closed(s, tile):
 			return "Halte sedang kebanjiran"
-	if mode != GameState.Mode.KERETA and _route(s, mode, stops).is_empty():
-		return "Tidak ada jalan yang menghubungkan halte"
 	return ""
 
 

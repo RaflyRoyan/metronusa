@@ -265,3 +265,23 @@ func test_jalur_khusus() -> void:
 	for petak: int in [SAWAH, -1, 1024]:
 		for on: bool in [true, false]:
 			_tolak(s, Lines.set_bus_lane.bind(s, PackedInt32Array([C, petak]), on), "petak %d" % petak)
+
+
+## Seed dan perintah yang sama harus menghasilkan state yang sama.
+func test_bisa_diulang() -> void:
+	var hasil: Array = []
+	for i: int in 2:
+		var s := _baru()
+		Lines.open(s, ANGKOT, PackedInt32Array([A, B]))
+		Lines.open(s, KERETA, PackedInt32Array([0, 3]))
+		Lines.open(s, BUS, PackedInt32Array([B, C]))
+		Lines.set_stops(s, 1, PackedInt32Array([A, B, C]))
+		Lines.set_fleet(s, 2, 4)
+		Lines.set_fare(s, 1, 5000)
+		Lines.set_bus_lane(s, PackedInt32Array([A, B]), true)
+		Lines.remove(s, 3)
+		hasil.append([_cuplik(s), s.rng, s.day, s.period, s.road.duplicate(), s.low.duplicate(),
+				s.road_load.duplicate(), s.zones.map(func(z: GameState.Zone) -> Array:
+					return [z.id, z.tile, z.kind, z.size]),
+				s.events.size(), s.avg_speed, s.result])
+	check(hasil[0] == hasil[1], "dua permainan harus sama")
