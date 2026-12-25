@@ -25,6 +25,10 @@ func _banjir(tiles: PackedInt32Array) -> GameState.Event:
 	return e
 
 
+func test_bobot_motor_minimal_satu() -> void:
+	check(Balance.MOTOR_MINUTES >= 1.0, "AStar2D butuh bobot >= 1 supaya rutenya optimal")
+
+
 func test_menit_jalan_kosong() -> void:
 	var s := _kota()
 	check(Roads.tile_minutes(s, 0, Roads.MOTOR) == 1.0, "dasar motor harus 1,0")

@@ -21,3 +21,20 @@ const BUS_LANE_CAPACITY := 0.6
 const CONGESTION_FACTOR := 0.15
 const CONGESTION_POWER := 4.0
 const MAX_SLOWDOWN := 20.0
+
+## Kas awal, dalam rupiah.
+const START_CASH := 20_000_000_000
+
+## Harga dan tarif diurutkan sesuai GameState.Mode (angkot, bus, kereta).
+const STOP_PRICE: Array[int] = [5_000_000, 25_000_000, 1_000_000_000]
+const VEHICLE_PRICE: Array[int] = [150_000_000, 600_000_000, 8_000_000_000]
+const DEFAULT_FARE: Array[int] = [4000, 3500, 6000]
+## Harga rel kereta per petak.
+const RAIL_PRICE_PER_TILE := 500_000_000
+## Harga jalur khusus bus per petak.
+const BUS_LANE_PRICE := 100_000_000
+
+const MAX_FLEET := 50
+const MAX_FARE := 50_000
+## Persen harga kendaraan yang kembali saat armada dijual.
+const VEHICLE_REFUND_PERCENT := 50

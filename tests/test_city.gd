@@ -36,7 +36,7 @@ func test_kota_valid() -> void:
 	check(s.zones.size() >= 18 and s.zones.size() <= 28, "jumlah zona 18-28, dapat %d" % s.zones.size())
 	var jenis := {}
 	var terpakai := {}
-	for i in s.zones.size():
+	for i: int in s.zones.size():
 		var z := s.zones[i]
 		jenis[z.kind] = true
 		terpakai[z.tile] = true
@@ -50,13 +50,13 @@ func test_kota_valid() -> void:
 	var antre: Array[int] = [awal]
 	var dilihat := {awal: true}
 	while not antre.is_empty():
-		for t in _tetangga(antre.pop_back()):
+		for t: int in _tetangga(antre.pop_back()):
 			if s.road[t] == 1 and not dilihat.has(t):
 				dilihat[t] = true
 				antre.append(t)
 	check(dilihat.size() == s.road.count(1), "semua jalan harus tersambung")
 	var rendah := 0
-	for t in 1024:
+	for t: int in 1024:
 		if s.road[t] == 1 and s.low[t] == 1:
 			rendah += 1
 	check(rendah > 0, "harus ada jalan di dataran rendah")
@@ -65,32 +65,32 @@ func test_kota_valid() -> void:
 func test_banjir_tidak_memutus_semua_zona() -> void:
 	var s := _kota()
 	var rendah := PackedInt32Array()
-	for t in 1024:
+	for t: int in 1024:
 		if s.low[t] == 1:
 			rendah.append(t)
 	s.events.append(_banjir(rendah, 0, 1))
 	var kering := {}
-	for t in 1024:
+	for t: int in 1024:
 		if s.road[t] == 1 and s.low[t] == 0:
 			kering[t] = true
 	var awal: int = kering.keys()[0]
 	var antre: Array[int] = [awal]
 	var jaringan := {awal: true}
 	while not antre.is_empty():
-		for t in _tetangga(antre.pop_back()):
+		for t: int in _tetangga(antre.pop_back()):
 			if kering.has(t) and not jaringan.has(t):
 				jaringan[t] = true
 				antre.append(t)
 	check(jaringan.size() == kering.size(),
 			"ada %d petak jalan kering yang terpisah" % (kering.size() - jaringan.size()))
-	for z in s.zones:
+	for z: GameState.Zone in s.zones:
 		check(_tetangga(z.tile).any(func(t: int) -> bool: return jaringan.has(t)),
 				"zona %d tidak menyentuh jaringan jalan kering" % z.id)
 
 
 func test_tanpa_blok_jalan() -> void:
 	var s := _kota()
-	for t in 1024 - 32:
+	for t: int in 1024 - 32:
 		if t % 32 < 31:
 			check(s.road[t] + s.road[t + 1] + s.road[t + 32] + s.road[t + 33] < 4,
 					"blok jalan 2x2 di petak %d" % t)
@@ -137,7 +137,7 @@ func test_acak_bisa_diulang() -> void:
 	a.rng = 7
 	var b := GameState.new()
 	b.rng = 7
-	for i in 5:
+	for i: int in 5:
 		var x := Rng.next(a)
 		check(x == Rng.next(b), "nilai ke-%d berbeda" % i)
 		check(x >= 0.0 and x < 1.0, "nilai di luar [0,1): %f" % x)

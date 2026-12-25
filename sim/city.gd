@@ -82,7 +82,8 @@ static func create(s: GameState) -> void:
 		s.zones.append(zona)
 
 
-## Pertumbuhan satu bulan: tiap zona membesar 0,5 sampai 1,5 kali rata-rata.
+## Pertumbuhan satu bulan: tiap zona membesar (Balance.GROWTH_SPREAD_MIN + acak [0, 1))
+## kali rata-rata.
 static func grow(s: GameState) -> void:
 	for zona: GameState.Zone in s.zones:
 		zona.size *= 1.0 + Balance.GROWTH_PER_MONTH * (Balance.GROWTH_SPREAD_MIN + Rng.next(s))
