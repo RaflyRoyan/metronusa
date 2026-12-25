@@ -653,7 +653,10 @@ func test_saran_trayek_penuh() -> void:
 	var g: GameState.Group = main.state.groups[0]
 	g.lines = PackedInt32Array([main.state.lines[0].id])
 	g.carried = 0.5
-	_lewati_hari(main, LineHint.HARI, func(line: GameState.Line) -> void: line.income = 2 * line.cost)
+	var penuh: Callable = func(line: GameState.Line) -> void:
+		line.income = 2 * line.cost
+		line.riders = 100_000
+	_lewati_hari(main, LineHint.HARI, penuh)
 	var teks: String = _semua_teks(main.line_hint)
 	check(main.line_hint.visible and teks.contains("penuh") and teks.contains("Tambah armada")
 			and teks.contains("tarif"), teks)
@@ -662,7 +665,7 @@ func test_saran_trayek_penuh() -> void:
 	teks = _semua_teks(main.line_hint)
 	check(teks.contains("Naikkan tarif") and not teks.contains("Tambah armada"), "armada tidak bisa ditambah: " + teks)
 	g.carried = 1.0
-	_lewati_hari(main, 1, func(line: GameState.Line) -> void: line.income = 2 * line.cost)
+	_lewati_hari(main, 1, penuh)
 	check(not main.line_hint.visible, "saran hilang setelah tidak penuh")
 	await _tutup(main)
 
@@ -690,3 +693,339 @@ func _lewati_hari(main: Main, n: int, atur: Callable) -> void:
 			atur.call(line)
 		main.line_hint.observe(main.state)
 	main.refresh()
+
+
+func test_batas_tahun_di_bilah_atas() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	check(_semua_teks(main.top_bar).contains("Th 1 / 10"), "batas waktu harus terlihat: " + _semua_teks(main.top_bar))
+	main.state.day = Balance.MAX_DAYS
+	main.refresh()
+	check(_semua_teks(main.top_bar).contains("Th 10 / 10"), "tahun tidak boleh melewati batas: " + _semua_teks(main.top_bar))
+	await _tutup(main)
+
+
+func test_cara_bermain() -> void:
+	for ukuran: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		tree.root.size = ukuran
+		var main: Main = await _buka()
+		main.start_new(5)
+		main.open_menu()
+		await _periksa(main, ukuran, "menu dengan cara bermain")
+		_tekan(main, "Cara bermain", main.dialogs)
+		var teks: String = _semua_teks(main.dialogs)
+		for isi: String in ["%d%%" % roundi(Balance.WIN_SHARE * 100.0), "rata-rata %d hari" % Balance.HISTORY_DAYS,
+				"10 tahun", "Kas minus %d hari" % Balance.BANKRUPT_DAYS, "%d%%" % roundi(Balance.JAM_SPEED * 100.0),
+				"Angkot", "Bus", "Kereta", "Jalur", "arif", "%d kendaraan" % Balance.MAX_FLEET,
+				Rupiah.short(Balance.MONTHLY_SUBSIDY)]:
+			check(teks.contains(isi), "aturan harus memuat %s: %s" % [isi, teks])
+		await _periksa(main, ukuran, "cara bermain")
+		for kartu: Node in main.dialogs.find_children("*", "PanelContainer", true, false):
+			var kotak: Rect2 = (kartu as Control).get_global_rect()
+			check(Rect2(Vector2.ZERO, ukuran).grow(-12.0).encloses(kotak), "kartu harus muat di layar: %s" % kotak)
+		main.go_back()
+		check(_teks_tombol(main.dialogs).has("Lanjut bermain"), "kembali ke menu jeda")
+		main.go_back()
+		check(not main.dialogs.visible, "lalu kembali bermain")
+		await _tutup(main)
+
+
+func test_layar_kalah_memberi_saran() -> void:
+	var s: GameState = Game.create(1)
+	for hasil: GameState.Result in [GameState.Result.KAS_HABIS, GameState.Result.MACET_TOTAL, GameState.Result.WAKTU_HABIS]:
+		s.result = hasil
+		var teks: String = Dialogs.ending(s)[1]
+		check(teks.contains("Lain kali"), "harus ada saran: " + teks)
+
+
+func test_hitungan_mundur_kas_menjeda() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main.state.cash = -1_000_000_000_000
+	main.set_speed(4)
+	main._process(1.0)
+	check(main.state.day == 1 and main.state.period == 0, "langkah berikutnya tidak boleh jalan: hari %d" % main.state.day)
+	check(main.speed == 0 and main.dialogs.visible, "waktu harus berhenti saat kas mulai minus")
+	var teks: String = _semua_teks(main.dialogs)
+	check(teks.contains("Kas minus") and teks.contains("Jual armada") and teks.contains("naikkan tarif")
+			and teks.contains("%d hari" % (Balance.BANKRUPT_DAYS - 1)), "sebab, tindakan, dan sisa hari: " + teks)
+	await _periksa(main, Vector2i(1280, 720), "hitungan mundur")
+	main.go_back()
+	main.set_speed(4)
+	main._process(1.0)
+	check(main.speed == 4 and not main.dialogs.visible, "tidak menjeda lagi di hari kedua")
+	await _tutup(main)
+
+
+func test_hitungan_mundur_macet_menjeda() -> void:
+	var main: Main = await _buka()
+	for permainan: int in 2:
+		main.start_new(5)
+		_macetkan(main)
+		main.set_speed(4)
+		main._process(1.0)
+		check(main.state.jam_days == 1 and main.speed == 0, "berhenti di hari macet pertama, permainan %d" % permainan)
+		var teks: String = _semua_teks(main.dialogs)
+		check(teks.contains("macet") and teks.contains("%d%%" % roundi(Balance.JAM_SPEED * 100.0))
+				and teks.contains("bus") and teks.contains("%d hari" % (Balance.JAM_DAYS - 1)), teks)
+		main.go_back()
+		# Macet yang putus lalu mulai lagi tidak menjeda tiap kali.
+		main.state.jam_days = 0
+		main.set_speed(1)
+		main._process(1.0)
+		check(main.state.jam_days == 1 and main.speed == 1, "kedipan tidak menjeda")
+		main.state.jam_days = 9
+		main._process(1.0)
+		check(main.state.jam_days == 10 and main.speed == 0 and main.dialogs.visible, "berhenti lagi di hari ke-10")
+		main.go_back()
+	await _tutup(main)
+
+
+func _macetkan(main: Main) -> void:
+	for g: GameState.Group in main.state.groups:
+		g.trips *= 50.0
+
+
+func test_kas_dan_macet_mulai_bersamaan() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	_macetkan(main)
+	main.state.cash = -1_000_000_000_000
+	main.set_speed(4)
+	main._process(1.0)
+	var teks: String = _semua_teks(main.dialogs)
+	check(teks.contains("Kas minus") and teks.contains("macet"), "kedua sebab harus disebut: " + teks)
+	await _periksa(main, Vector2i(1280, 720), "dua hitungan mundur")
+	await _tutup(main)
+
+
+func test_penjelasan_benar_saat_jeda() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	var g: GameState.Group = _buka_trayek_petunjuk(main)
+	main.commands.select_zone(g.from)
+	var isi: String = SaveStore.to_text(main.state)
+	var teks: String = _semua_teks(main.zone_panel)
+	check(teks.contains("Dengan angkutan umum") and not teks.contains("tidak ada trayek"), "trayek baru: " + teks)
+	check(_kelompok_tampil(main, g).transit_cost >= 0.0, "lapisan permintaan harus tahu trayek baru")
+	main.commands.set_layer(MapOverlay.Layer.PERMINTAAN)
+	await tree.process_frame
+	check(SaveStore.to_text(main.state) == isi, "melihat tidak boleh mengubah permainan")
+	main.commands.select_line(main.state.lines[0].id)
+	main.commands.edit_stops()
+	main.commands.confirm()
+	main.commands.select_zone(g.from)
+	teks = _semua_teks(main.zone_panel)
+	check(not teks.contains("tidak ada trayek"), "disimpan tanpa perubahan: " + teks)
+	# Dimuat lagi sebelum waktu berjalan.
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	_tekan(main, "Lanjutkan")
+	main.commands.select_zone(g.from)
+	teks = _semua_teks(main.zone_panel)
+	check(not teks.contains("tidak ada trayek"), "setelah dimuat: " + teks)
+	main.commands.select_line(main.state.lines[0].id)
+	main.commands.ask_remove()
+	_tekan(main, "Hapus trayek", main.dialogs)
+	main.commands.select_zone(g.from)
+	teks = _semua_teks(main.zone_panel)
+	check(teks.contains("tidak ada trayek"), "trayek dihapus: " + teks)
+	main.set_speed(1)
+	main._process(0.25)
+	check(_kelompok_tampil(main, g) == main.state.groups[_nomor(main, g)], "setelah melangkah memakai data simulasi")
+	await _tutup(main)
+
+
+## Kelompok yang sama di permainan yang mungkin sudah dimuat ulang.
+func _nomor(main: Main, g: GameState.Group) -> int:
+	for i: int in main.state.groups.size():
+		if main.state.groups[i].from == g.from and main.state.groups[i].to == g.to:
+			return i
+	return -1
+
+
+## Kelompok yang dipakai lapisan permintaan.
+func _kelompok_tampil(main: Main, g: GameState.Group) -> GameState.Group:
+	return main.map_view._data.forecast.groups(main.state)[_nomor(main, g)]
+
+
+## Membuka trayek yang diminta petunjuk, dari rumah ke tujuan terbesarnya.
+func _buka_trayek_petunjuk(main: Main) -> GameState.Group:
+	var s: GameState = main.state
+	var dari: int = Hint.zones_for(s, Hint.Step.HALTE_RUMAH)[0]
+	var ke: int = Hint.zones_for(s, Hint.Step.HALTE_TUJUAN)[0]
+	main.commands.pick_tool(GameState.Mode.ANGKOT)
+	main.commands.tap_tile(s.zones[dari].tile)
+	main.commands.tap_tile(s.zones[ke].tile)
+	main.commands.confirm()
+	check(s.lines.size() == 1, "trayek petunjuk harus terbuka")
+	for g: GameState.Group in s.groups:
+		if g.from == dari and g.to == ke:
+			return g
+	return null
+
+
+func test_saran_tidak_untuk_trayek_berhenti() -> void:
+	for kasus: String in ["armada 0", "banjir", "demo"]:
+		var main: Main = await _dengan_dua_trayek()
+		var line: GameState.Line = main.state.lines[0]
+		_lewati_hari(main, LineHint.HARI, func(l: GameState.Line) -> void: l.income = 0)
+		check(main.line_hint.visible, "saran harus tampil dulu")
+		# Trayek kedua juga berhenti, jadi tidak ada saran pengganti.
+		match kasus:
+			"armada 0":
+				for l: GameState.Line in main.state.lines:
+					ok(Lines.set_fleet(main.state, l.id, 0))
+			"banjir":
+				Events.start(main.state, GameState.EventKind.BANJIR)
+				for l: GameState.Line in main.state.lines:
+					main.state.events[-1].tiles.append(l.path[0])
+			"demo":
+				Events.start(main.state, GameState.EventKind.DEMO)
+		check(not Transit.is_running(main.state, line), "%s harus menghentikan trayek" % kasus)
+		main.refresh()
+		check(not main.line_hint.visible, "%s: %s" % [kasus, _semua_teks(main.line_hint)])
+		await _tutup(main)
+	# Yang berhenti dilewati, yang masih jalan tetap disarankan.
+	var main: Main = await _dengan_dua_trayek()
+	_lewati_hari(main, LineHint.HARI - 1, func(l: GameState.Line) -> void: l.income = 0)
+	main.state.day += 1
+	main.line_hint.observe(main.state)
+	ok(Lines.set_fleet(main.state, main.state.lines[0].id, 0))
+	main.refresh()
+	var teks: String = _semua_teks(main.line_hint)
+	check(main.line_hint.visible and teks.contains(UiTheme.line_name(main.state.lines[1])), "trayek kedua: " + teks)
+	await _tutup(main)
+
+
+## Penumpang transit yang tertahan di trayek lain bisa membuat trayek sepi terhitung penuh.
+func test_saran_penuh_harus_ramai() -> void:
+	var main: Main = await _dengan_dua_trayek()
+	var g: GameState.Group = main.state.groups[0]
+	g.lines = PackedInt32Array([main.state.lines[0].id])
+	g.carried = 0.5
+	_lewati_hari(main, LineHint.HARI, func(l: GameState.Line) -> void:
+		l.income = 0
+		l.riders = 3)
+	var teks: String = _semua_teks(main.line_hint)
+	check(teks.contains("sepi") and not teks.contains("penuh") and not teks.contains("arif"), teks)
+	await _tutup(main)
+
+
+func test_saran_satu_kereta_sepi() -> void:
+	var main: Main = await _dengan_dua_trayek()
+	main.state.lines[0].mode = GameState.Mode.KERETA
+	_lewati_hari(main, LineHint.HARI, func(l: GameState.Line) -> void:
+		l.income = 0
+		l.riders = 0)
+	var teks: String = _semua_teks(main.line_hint)
+	check(teks.contains("Kereta") and teks.contains("halte") and not teks.contains("armada"), teks)
+	await _tutup(main)
+
+
+func test_satu_nama_zona_dan_halte() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	for z: GameState.Zone in main.state.zones:
+		main.commands.select_zone(z.id)
+		var g: GameState.Group = ZonePanel.largest_group(main.state.groups, z.id)
+		if g == null:
+			continue
+		var harapan: String = "%s ke %s." % [UiTheme.ZONA_NAMA[main.state.zones[g.from].kind], UiTheme.ZONA_NAMA[main.state.zones[g.to].kind]]
+		check(_semua_teks(main.zone_panel).contains(harapan), "%s: %s" % [harapan, _semua_teks(main.zone_panel)])
+	main.commands.pick_tool(GameState.Mode.KERETA)
+	check(not _semua_teks(main.draft_bar).to_lower().contains("stasiun"), "satu istilah: " + _semua_teks(main.draft_bar))
+	await _tutup(main)
+
+
+func test_jari_tertinggal_saat_ke_layar_awal() -> void:
+	tree.root.size = Vector2i(1280, 720)
+	var main: Main = await _buka()
+	main.start_new(5)
+	await tree.process_frame
+	_sentuh(0, Vector2(900, 500), true)
+	check(main.map_touch._jari.size() == 1, "jari harus menyentuh peta")
+	main.open_menu()
+	_tekan(main, "Simpan dan ke layar awal", main.dialogs)
+	_tekan(main, "Lanjutkan")
+	await tree.process_frame
+	main.commands.pick_tool(GameState.Mode.BUS)
+	var titik: Vector2 = main.map_view.screen_of(9 * L + 9)
+	_sentuh(1, titik, true)
+	_sentuh(1, titik, false)
+	check(main.commands.tool.stops.size() == 1, "ketukan di permainan berikutnya harus diterima")
+	await _tutup(main)
+
+
+func test_tinggalkan_menyimpan_sekali() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	for perubahan: String in ["langkah", "perintah"]:
+		if perubahan == "langkah":
+			main.set_speed(1)
+			main._process(0.25)
+		else:
+			_buka_trayek(main, GameState.Mode.BUS)
+		_hapus()
+		main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		check(FileAccess.file_exists(SIMPANAN), "%s: harus tersimpan" % perubahan)
+		_hapus()
+		main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		check(not FileAccess.file_exists(SIMPANAN), "%s: tidak perlu disimpan dua kali" % perubahan)
+	main._simpan.path = "user://tidak_ada/x.json"
+	main.commands.change_fleet(1)
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main._simpan.path = SIMPANAN
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(FileAccess.file_exists(SIMPANAN), "yang gagal harus dicoba lagi")
+	await _tutup(main)
+
+
+## Permainan yang dimuat ulang harus berjalan persis sama dengan yang tidak pernah ditutup.
+func test_sesi_dimuat_di_layar_kedua() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	_buka_trayek(main, GameState.Mode.ANGKOT)
+	main.commands.pick_tool(GameState.Mode.BUS)
+	main.commands.tap_tile(14 * L + 14)
+	main.commands.tap_tile(14 * L + 24)
+	main.commands.confirm()
+	check(main.state.lines.size() == 2, "dua trayek: %d" % main.state.lines.size())
+	_jalankan(main, 30)
+	main.commands.select_line(main.state.lines[1].id)
+	main.commands.change_fleet(2)
+	main.commands.change_fare(1000)
+	main.commands.edit_stops()
+	main.commands.undo()
+	main.commands.tap_tile(18 * L + 14)
+	main.commands.confirm()
+	_jalankan(main, 10)
+	main.commands.select_line(main.state.lines[0].id)
+	main.commands.ask_remove()
+	_tekan(main, "Hapus trayek", main.dialogs)
+	check(main.state.lines.size() == 1, "satu trayek dihapus")
+	_jalankan(main, 5)
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var kedua: Main = load("res://ui/main.tscn").instantiate()
+	kedua.save_path = SIMPANAN
+	kedua.settings_path = SETELAN
+	tree.root.add_child(kedua)
+	await tree.process_frame
+	_tekan(kedua, "Lanjutkan")
+	check(SaveStore.to_text(kedua.state) == SaveStore.to_text(main.state), "sama setelah dimuat")
+	# Melihat-lihat hanya di salah satunya.
+	kedua.commands.select_zone(0)
+	kedua.commands.set_layer(MapOverlay.Layer.PERMINTAAN)
+	for layar: Main in [main, kedua]:
+		_jalankan(layar, 150)
+	check(main.state.day > 40, "waktu harus berjalan: hari %d" % main.state.day)
+	check(SaveStore.to_text(kedua.state) == SaveStore.to_text(main.state), "sama setelah melangkah")
+	kedua.queue_free()
+	await _tutup(main)
+
+
+func _jalankan(main: Main, langkah: int) -> void:
+	main.set_speed(1)
+	for i: int in langkah:
+		main._process(0.25)
+	main.set_speed(0)

@@ -60,13 +60,15 @@ func observe(s: GameState) -> void:
 	_penuh_hari_ini.merge(Demand.full_lines(s))
 	if s.period != 0:
 		return
+	var lambat: PackedFloat64Array = Roads.slowdowns(s)
 	var baru: Dictionary[int, PackedInt32Array] = {}
 	for line: GameState.Line in s.lines:
 		var hitung := PackedInt32Array([0, 0])
 		# Hari pembukaan belum utuh, dan trayek yang berhenti sudah dijelaskan panelnya.
 		if s.day - line.opened_day > 1 and Transit.is_running(s, line):
 			var lama: PackedInt32Array = _beruntun.get(line.id, hitung)
-			if _penuh_hari_ini.has(line.id):
+			# Penumpang yang tertahan di trayek lain bisa membuat trayek sepi terhitung penuh.
+			if _penuh_hari_ini.has(line.id) and _ramai(line, Transit.headway(s, line, lambat)):
 				hitung[Kind.PENUH] = lama[Kind.PENUH] + 1
 			if line.income < line.cost:
 				hitung[Kind.RUGI] = lama[Kind.RUGI] + 1
@@ -78,13 +80,13 @@ func observe(s: GameState) -> void:
 ## Memilih saran yang perlu tampil. Mengembalikan false jika tidak ada.
 func pick(s: GameState) -> bool:
 	if _trayek > 0 and (not _beruntun.has(_trayek) or _beruntun[_trayek][_jenis] == 0
-			or Lines.find(s, _trayek) == null):
+			or not _berjalan(s, _trayek)):
 		_tutup(s.day)
 	if _trayek == 0 and s.day >= _tunggu_hari:
 		for kind: Kind in [Kind.RUGI, Kind.PENUH]:
 			for id: int in _beruntun:
 				if _trayek == 0 and not known.has(kind) and _beruntun[id][kind] >= HARI \
-						and not _pernah.has(Vector2i(id, kind)) and Lines.find(s, id) != null:
+						and not _pernah.has(Vector2i(id, kind)) and _berjalan(s, id):
 					_trayek = id
 					_jenis = kind
 	if _trayek == 0:
@@ -107,14 +109,28 @@ func _saran(s: GameState, line: GameState.Line) -> String:
 	if penuh:
 		return "%s merugi padahal penuh. Naikkan tarif supaya biayanya tertutup." % nama
 	var jarak: float = Transit.headway(s, line)
-	var kursi: float = 2.0 * Balance.PERIOD_MINUTES * Balance.PERIODS_PER_DAY / jarak \
-			* Balance.VEHICLE_CAPACITY[line.mode]
-	if line.riders >= _RAMAI * kursi:
+	if _ramai(line, jarak):
 		return "%s merugi padahal ramai. Naikkan tarif sedikit demi sedikit." % nama
+	if line.fleet == 1 and line.mode == GameState.Mode.KERETA:
+		# Kereta kedua terlalu mahal untuk trayek yang sepi.
+		return "%s merugi karena sepi. Ubah haltenya ke tempat yang lebih ramai." % nama
 	if line.fleet == 1:
 		return "%s merugi karena sepi: orang menunggu %d menit. Tambah armada atau ubah haltenya." % [
 				nama, roundi(jarak / 2.0)]
 	return "%s merugi karena sepi. Kurangi armada atau ubah haltenya." % nama
+
+
+## Benar jika trayeknya masih ada dan tidak berhenti karena armada 0, banjir, atau demo.
+static func _berjalan(s: GameState, id: int) -> bool:
+	var line: GameState.Line = Lines.find(s, id)
+	return line != null and Transit.is_running(s, line)
+
+
+## Benar jika kursi yang lewat kemarin terisi cukup banyak. `jarak` adalah headway dalam menit.
+static func _ramai(line: GameState.Line, jarak: float) -> bool:
+	var kursi: float = 2.0 * Balance.PERIOD_MINUTES * Balance.PERIODS_PER_DAY / jarak \
+			* Balance.VEHICLE_CAPACITY[line.mode]
+	return line.riders >= _RAMAI * kursi
 
 
 func _tutup(hari: int) -> void:

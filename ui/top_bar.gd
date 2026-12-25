@@ -5,6 +5,9 @@ signal speed_picked(speed: int)
 signal menu_pressed
 
 const TINGGI := 104.0
+## Batas permainan dalam tahun.
+@warning_ignore("integer_division")
+const TAHUN_MAKS: int = Balance.MAX_DAYS / (12 * Balance.DAYS_PER_MONTH)
 const _SPEEDS: Array[int] = [0, 1, 2, 4]
 const _BULAN: Array[String] = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep",
 		"Okt", "Nov", "Des"]
@@ -102,7 +105,7 @@ func show_state(s: GameState) -> void:
 	_laba.add_theme_color_override("font_color", UiTheme.BAHAYA if laba < 0 else UiTheme.TINTA_REDUP)
 	var tanggal: Vector3i = date(s.day)
 	_tanggal.text = "%d %s" % [tanggal.x, _BULAN[tanggal.y - 1]]
-	_tahun.text = "Th %d" % tanggal.z
+	_tahun.text = "Th %d / %d" % [mini(tanggal.z, TAHUN_MAKS), TAHUN_MAKS]
 	var porsi: float = Demand.share(s)
 	_batang.nilai = porsi
 	_porsi.text = "%d%% / %d%%" % [floori(porsi * 100.0 + 0.000001), roundi(Balance.WIN_SHARE * 100.0)]

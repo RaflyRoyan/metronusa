@@ -2,6 +2,8 @@ class_name Main extends Control
 ## Putaran permainan: waktu, simpanan, tata letak, dan perpindahan layar.
 
 const _TEPI := 12.0
+## Macet total menghentikan waktu lagi setelah sekian hari berturut-turut.
+const _MACET_LAGI := 10
 
 var save_path: String = SaveStore.DEFAULT_PATH
 var settings_path: String = "user://setelan.cfg"
@@ -27,8 +29,12 @@ var speed: int = 0
 
 var _jam := Clock.new()
 var _simpan := Autosave.new()
+## Rute warga untuk panel dan lapisan peta.
+var forecast := Forecast.new()
 ## Pemain sudah tahu simpanan gagal, jadi tidak diperingatkan lagi sampai berhasil.
 var _tahu_gagal: bool
+## Macet total sudah pernah menghentikan waktu di permainan ini.
+var _tahu_macet: bool
 ## Kejadian yang sudah diberitahukan, sebagai [jenis, hari mulai].
 var _diketahui: Array = []
 var _tepi_aman := Vector4.ZERO
@@ -39,6 +45,7 @@ func _ready() -> void:
 	theme = UiTheme.make()
 	_simpan.path = save_path
 	commands.setup(self)
+	map_view.set_forecast(forecast)
 	map_touch.panned.connect(map_view.pan)
 	map_touch.zoomed.connect(map_view.zoom_at)
 	top_bar.speed_picked.connect(set_speed)
@@ -94,6 +101,8 @@ func set_speed(baru: int) -> void:
 	_jam = Clock.new()
 	map_view.set_speed(speed)
 	top_bar.show_speed(speed)
+	# HP boleh meredup dan tidur selama permainan dijeda.
+	DisplayServer.screen_set_keep_on(speed > 0)
 	_perbarui_petunjuk()
 
 
@@ -118,6 +127,7 @@ func run_command(aksi: Callable, titik: Vector2) -> bool:
 		refuse(alasan, titik)
 		return false
 	toast.visible = false
+	forecast.mark()
 	_simpan.request()
 	refresh()
 	top_bar.flash_cash(state.cash - kas)
@@ -186,8 +196,13 @@ func show_start() -> void:
 func open_menu() -> void:
 	dialogs.open("Jeda", "", [
 			["Lanjut bermain", Callable(), "Utama"],
+			["Cara bermain", open_rules, ""],
 			["Permainan baru", _minta_baru, ""],
 			["Simpan dan ke layar awal", _simpan_dan_keluar, ""]], Callable(), true)
+
+
+func open_rules() -> void:
+	dialogs.open_content("Cara bermain", Rules.content(state), [["Kembali", open_menu, "Utama"]], open_menu)
 
 
 ## Tombol kembali Android: batalkan alat, tutup panel, lalu menu jeda.
@@ -215,6 +230,9 @@ func _masuk(s: GameState) -> void:
 		show_start()
 		return
 	state = s
+	_tahu_macet = false
+	# Simpanan bisa dibuat setelah perintah tetapi sebelum waktu berjalan.
+	forecast.mark()
 	_diketahui = s.events.map(func(e: GameState.Event) -> Array: return [e.kind, e.start_day])
 	dialogs.close()
 	start_screen.visible = false
@@ -237,20 +255,39 @@ func _masuk(s: GameState) -> void:
 func _melangkah(langkah: int) -> void:
 	@warning_ignore("integer_division")
 	var bulan: int = state.day / Balance.DAYS_PER_MONTH
+	var kas: bool = false
+	var macet: bool = false
 	for i: int in langkah:
+		var minus: int = state.negative_days
+		var lama: int = state.jam_days
 		Game.step(state)
 		line_hint.observe(state)
+		kas = minus == 0 and state.negative_days == 1
+		macet = state.jam_days != lama and (state.jam_days == _MACET_LAGI or (state.jam_days == 1 and not _tahu_macet))
+		if kas or macet:
+			break
+	forecast.clear()
+	_tahu_macet = _tahu_macet or macet
 	@warning_ignore("integer_division")
 	if state.day / Balance.DAYS_PER_MONTH != bulan:
 		_simpan.request()
 	refresh()
+	if (kas or macet) and state.result == GameState.Result.MAIN:
+		_peringatkan_kalah(kas, macet)
+
+
+## Menghentikan waktu saat hitungan mundur kekalahan mulai, karena pada 4x sisanya hanya beberapa detik.
+func _peringatkan_kalah(kas: bool, macet: bool) -> void:
+	set_speed(0)
+	var teks: Array[String] = Dialogs.countdown(state, kas, macet)
+	dialogs.open(teks[0], teks[1], [["Mengerti", Callable(), "Utama"]])
 
 
 func _ditinggalkan() -> void:
 	if state == null:
 		return
 	set_speed(0)
-	_simpan.flush(state)
+	_simpan.flush_changes(state)
 	_lapor_simpan()
 
 

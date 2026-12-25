@@ -21,8 +21,9 @@ var reason: String
 ## Benar jika JALUR akan mencabut jalur, karena semua petaknya sudah berjalur khusus.
 var removing: bool
 
-## Panjang `path` setelah tiap halte, supaya bisa mundur tanpa mencari rute lagi.
-var _ujung: PackedInt32Array
+## `path` setelah tiap halte. Lalu lintas mengubah rute seluruhnya, jadi mundur harus memakai rute
+## lama dan bukan potongan rute baru.
+var _rute: Array[PackedInt32Array] = []
 var _harga: PackedInt64Array
 var _cabut: PackedByteArray
 
@@ -76,7 +77,7 @@ func undo() -> void:
 	reason = ""
 	if stops.is_empty():
 		return
-	for daftar: Variant in [stops, _ujung, _harga, _cabut]:
+	for daftar: Variant in [stops, _rute, _harga, _cabut]:
 		daftar.resize(daftar.size() - 1)
 	_pulihkan()
 
@@ -85,7 +86,7 @@ func cancel() -> void:
 	mode = NONE
 	line_id = 0
 	reason = ""
-	for daftar: Variant in [stops, _ujung, _harga, _cabut]:
+	for daftar: Variant in [stops, _rute, _harga, _cabut]:
 		daftar.clear()
 	_pulihkan()
 
@@ -142,7 +143,7 @@ func _catat(s: GameState) -> void:
 			biaya = Lines.quote_change(s, Lines.find(s, line_id), stops)
 		else:
 			biaya = Lines.quote(s, mode, stops)
-	_ujung.append(path.size())
+	_rute.append(path)
 	_harga.append(biaya)
 	_cabut.append(1 if semua_berjalur else 0)
 	_pulihkan()
@@ -150,6 +151,6 @@ func _catat(s: GameState) -> void:
 
 func _pulihkan() -> void:
 	var n: int = stops.size()
-	path = path.slice(0, _ujung[n - 1]) if n > 0 else PackedInt32Array()
+	path = _rute[n - 1] if n > 0 else PackedInt32Array()
 	cost = _harga[n - 1] if n > 0 else 0
 	removing = n > 0 and _cabut[n - 1] == 1

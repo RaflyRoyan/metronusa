@@ -9,6 +9,7 @@ const TINGKAT: Array[float] = [1.5, 2.5, 5.0]
 const _ARUS := 45
 
 var layer: Layer = Layer.MATI
+var forecast := Forecast.new()
 var _state: GameState
 
 
@@ -81,7 +82,7 @@ func _kemacetan() -> void:
 
 ## Arus rumah ke tujuan. Utuh berarti sudah terhubung angkutan umum, putus-putus berarti belum.
 func _permintaan() -> void:
-	var arus: Array[GameState.Group] = _state.groups.duplicate()
+	var arus: Array[GameState.Group] = forecast.groups(_state).duplicate()
 	arus.sort_custom(func(a: GameState.Group, b: GameState.Group) -> bool: return a.trips > b.trips)
 	arus.resize(mini(arus.size(), _ARUS))
 	if arus.is_empty():

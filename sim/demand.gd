@@ -1,7 +1,8 @@
 class_name Demand extends RefCounted
 ## Pilihan warga antara motor dan angkutan umum, muatan trayek, dan beban jalan.
 
-const _NAMA_ZONA: Array[String] = ["Rumah", "Kantor", "Pasar", "Sekolah"]
+## Nama zona untuk pemain, diurutkan sesuai GameState.ZoneKind.
+const NAMA_ZONA: Array[String] = ["Permukiman", "Perkantoran", "Pasar", "Sekolah"]
 
 
 ## Membentuk kelompok warga (zona rumah ke zona tujuan). Kelompok yang sudah ada hanya
@@ -50,6 +51,22 @@ static func build_groups(s: GameState) -> void:
 ## Menghitung ulang rute semua kelompok, saat jalan tutup atau terbuka lagi.
 static func refresh_all(s: GameState) -> void:
 	_refresh(s, s.groups)
+
+
+## Salinan semua kelompok dengan rute yang dihitung ulang sekarang. State tidak berubah, jadi aman
+## untuk tampilan.
+static func preview(s: GameState) -> Array[GameState.Group]:
+	var hasil: Array[GameState.Group] = []
+	for g: GameState.Group in s.groups:
+		var salinan := GameState.Group.new()
+		salinan.from = g.from
+		salinan.to = g.to
+		salinan.trips = g.trips
+		salinan.share = g.share
+		salinan.carried = g.carried
+		hasil.append(salinan)
+	_refresh(s, hasil)
+	return hasil
 
 
 ## Satu periode: hitung ulang rute bergiliran, geser pilihan warga, angkut penumpang,
@@ -173,7 +190,7 @@ static func full_lines(s: GameState) -> Dictionary:
 ## Alasan pilihan satu kelompok, untuk ditampilkan ke pemain.
 static func explain(s: GameState, g: GameState.Group) -> String:
 	var judul: String = "%s ke %s. " % [
-			_NAMA_ZONA[s.zones[g.from].kind], _NAMA_ZONA[s.zones[g.to].kind]]
+			NAMA_ZONA[s.zones[g.from].kind], NAMA_ZONA[s.zones[g.to].kind]]
 	var motor: String = "Tidak ada jalan untuk motor."
 	if g.motor_cost >= 0.0:
 		var uang: int = _motor_money(g.motor_path)

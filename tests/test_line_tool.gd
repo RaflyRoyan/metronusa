@@ -92,3 +92,35 @@ func test_jalur_khusus() -> void:
 	alat.tap(s, _petak(12, 14))
 	check(alat.removing and alat.cost == 0, "jalur yang sudah ada berarti dicabut")
 	check(alat.confirm(s) == "" and s.bus_lane[_petak(10, 14)] == 0, "jalur harus tercabut")
+
+
+## Rute tiap ketukan dihitung ulang dengan lalu lintas saat itu, jadi mundur harus kembali ke
+## rute lama, bukan memotong rute baru.
+func test_urungkan_jalur_saat_waktu_berjalan() -> void:
+	var s: GameState = Game.create(5)
+	var jalan: Array[int] = []
+	for tile: int in s.road.size():
+		if s.road[tile] == 1:
+			jalan.append(tile)
+	for i: int in 20:
+		Game.step(s)
+	var acak := RandomNumberGenerator.new()
+	acak.seed = 7
+	var beda: int = 0
+	for i: int in 60:
+		var alat := LineTool.new()
+		alat.start(LineTool.JALUR)
+		var jalur: PackedInt32Array
+		var biaya: int
+		for ketukan: int in 3:
+			while not alat.tap(s, jalan[acak.randi() % jalan.size()]):
+				pass
+			if ketukan == 1:
+				jalur = alat.path.duplicate()
+				biaya = alat.cost
+			Game.step(s)
+		if alat.path.slice(0, jalur.size()) != jalur:
+			beda += 1
+		alat.undo()
+		check(alat.path == jalur and alat.cost == biaya, "percobaan %d: jalur harus sama seperti setelah ketukan kedua" % i)
+	check(beda > 0, "lalu lintas harus mengubah rute di sebagian percobaan")

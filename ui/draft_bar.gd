@@ -48,7 +48,7 @@ func show_tool(s: GameState, alat: LineTool) -> void:
 		_judul.text = ("Ketuk awal jalur" if n == 0 else "Ketuk akhir jalur") if jalur \
 				else ("Ketuk halte pertama" if n == 0 else "Ketuk halte berikutnya")
 		_rincian.text = "%d petak dari jalan masih menempel" % LineTool.SNAP if alat.mode != GameState.Mode.KERETA \
-				else "Stasiun boleh di mana saja"
+				else "Halte kereta boleh di mana saja"
 		_judul.add_theme_color_override("font_color", UiTheme.TINTA)
 		return
 	_judul.text = "Biaya " + Rupiah.short(alat.cost)

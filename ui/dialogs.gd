@@ -19,8 +19,15 @@ func _ready() -> void:
 	tabir.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## `tombol` berisi [teks, Callable, gaya]. Tiap tombol menutup kartu sebelum aksinya jalan.
+## Kartu dengan isi berupa teks. `tombol` berisi [teks, Callable, gaya]. Tiap tombol menutup kartu
+## sebelum aksinya jalan.
 func open(judul: String, isi: String, tombol: Array[Array], kembali: Callable = Callable(),
+		tegak: bool = false) -> void:
+	open_content(judul, Kit.paragraph(isi, _LEBAR, UiTheme.TINTA) if isi != "" else null, tombol, kembali, tegak)
+
+
+## Kartu dengan isi bebas, atau tanpa isi jika null.
+func open_content(judul: String, isi: Control, tombol: Array[Array], kembali: Callable = Callable(),
 		tegak: bool = false) -> void:
 	_buang()
 	_kembali = kembali
@@ -37,8 +44,8 @@ func open(judul: String, isi: String, tombol: Array[Array], kembali: Callable = 
 	var kepala: Label = Kit.label(judul, 42, UiTheme.TINTA, 800)
 	kepala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kolom.add_child(kepala)
-	if isi != "":
-		kolom.add_child(Kit.paragraph(isi, _LEBAR, UiTheme.TINTA))
+	if isi != null:
+		kolom.add_child(isi)
 	var wadah: BoxContainer = VBoxContainer.new() if tegak else HBoxContainer.new()
 	kolom.add_child(wadah)
 	for data: Array in tombol:
@@ -82,13 +89,27 @@ static func ending(s: GameState) -> Array[String]:
 		GameState.Result.MENANG:
 			return ["Kota ini bergerak bersama", "%d%% warga kini naik angkutan umum. Targetmu tercapai." % porsi + catatan]
 		GameState.Result.KAS_HABIS:
-			return ["Kas habis", "Kas minus %d hari berturut-turut.%s" % [Balance.BANKRUPT_DAYS, _paling_rugi(s)] + catatan]
+			return ["Kas habis", "Kas minus %d hari berturut-turut.%s" % [Balance.BANKRUPT_DAYS, _paling_rugi(s)]
+					+ "\n\nLain kali naikkan tarif lebih awal dan jual armada yang sepi." + catatan]
 		GameState.Result.MACET_TOTAL:
 			return ["Kota macet total", "Laju jalan di bawah %d%% kecepatan normal selama %d hari berturut-turut. Terlalu banyak warga masih naik motor." % [
-					roundi(Balance.JAM_SPEED * 100.0), Balance.JAM_DAYS] + catatan]
-	@warning_ignore("integer_division")
-	var tahun: int = Balance.MAX_DAYS / (12 * Balance.DAYS_PER_MONTH)
-	return ["Waktu habis", "%d tahun berlalu, tetapi angkutan umum belum mencapai %d%%." % [tahun, target] + catatan]
+					roundi(Balance.JAM_SPEED * 100.0), Balance.JAM_DAYS]
+					+ "\n\nLain kali buka bus dan kereta di jalan termacet sebelum kota tumbuh besar." + catatan]
+	return ["Waktu habis", "%d tahun berlalu, tetapi angkutan umum belum mencapai %d%%." % [TopBar.TAHUN_MAKS, target]
+			+ "\n\nLain kali bangun bus berjalur khusus dulu, lalu kereta di rute teramai." + catatan]
+
+
+## Judul dan isi peringatan saat hitungan mundur kekalahan berjalan: sebab, tindakan, dan sisa hari.
+static func countdown(s: GameState, kas: bool, macet: bool) -> Array[String]:
+	var isi: Array[String] = []
+	if kas:
+		isi.append("Jual armada atau naikkan tarif dalam %d hari, atau permainan berakhir.%s" % [
+				Balance.BANKRUPT_DAYS - s.negative_days, _paling_rugi(s)])
+	if macet:
+		isi.append("Laju jalan di bawah %d%% kecepatan normal. Tambah bus atau kereta di jalan termacet dalam %d hari, atau permainan berakhir. Lapisan Kemacetan menunjukkan letaknya." % [
+				roundi(Balance.JAM_SPEED * 100.0), Balance.JAM_DAYS - s.jam_days])
+	var judul: String = "Kas minus dan jalan macet" if kas and macet else "Kas minus" if kas else "Jalan macet total"
+	return [judul, "\n\n".join(isi)]
 
 
 static func _paling_rugi(s: GameState) -> String:
@@ -99,4 +120,6 @@ static func _paling_rugi(s: GameState) -> String:
 	if terburuk == null or terburuk.income >= terburuk.cost:
 		return ""
 	return " %s paling merugi, %s per hari." % [
-			UiTheme.line_name(terburuk), Rupiah.short(terburuk.cost - terburuk.income)]
+			UiTheme.line_name(terburuk),
+			# Angka dan satuannya tidak boleh terpisah baris.
+			Rupiah.short(terburuk.cost - terburuk.income).replace(" ", "\u00a0")]

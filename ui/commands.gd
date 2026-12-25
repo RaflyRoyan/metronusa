@@ -195,7 +195,7 @@ func refresh() -> void:
 	if line != null:
 		main.line_panel.show_line(main.state, line)
 	elif _zona >= 0:
-		main.zone_panel.show_zone(main.state, _zona)
+		main.zone_panel.show_zone(main.state, _zona, main.forecast.groups(main.state))
 	if tool.mode != LineTool.NONE:
 		main.draft_bar.show_tool(main.state, tool)
 

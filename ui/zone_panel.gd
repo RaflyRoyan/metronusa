@@ -30,7 +30,8 @@ func _ready() -> void:
 	kolom.add_child(_alasan)
 
 
-func show_zone(s: GameState, id: int) -> void:
+## `groups` adalah kelompok warga dengan rute terbaru, lihat Forecast.
+func show_zone(s: GameState, id: int, groups: Array[GameState.Group]) -> void:
 	var z: GameState.Zone = s.zones[id]
 	for anak: Node in _papan.get_children():
 		_papan.remove_child(anak)
@@ -38,7 +39,7 @@ func show_zone(s: GameState, id: int) -> void:
 	_papan.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.ZONA[z.kind], 14, Color.TRANSPARENT, Vector2(10, 10)))
 	_papan.add_child(Kit.picture(UiTheme.ZONA_IKON[z.kind], 40, Color.WHITE))
 	_nama.text = UiTheme.ZONA_NAMA[z.kind]
-	var g: GameState.Group = largest_group(s, id)
+	var g: GameState.Group = largest_group(groups, id)
 	if g == null:
 		_jumlah.text = "Belum ada perjalanan di sini."
 		_alasan.text = ""
@@ -50,9 +51,9 @@ func show_zone(s: GameState, id: int) -> void:
 
 
 ## Kelompok dengan perjalanan terbanyak yang berasal dari atau menuju zona ini, atau null.
-static func largest_group(s: GameState, zone: int) -> GameState.Group:
+static func largest_group(groups: Array[GameState.Group], zone: int) -> GameState.Group:
 	var hasil: GameState.Group = null
-	for g: GameState.Group in s.groups:
+	for g: GameState.Group in groups:
 		if (g.from == zone or g.to == zone) and (hasil == null or g.trips > hasil.trips):
 			hasil = g
 	return hasil

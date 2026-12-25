@@ -59,7 +59,7 @@ const KEJADIAN_IKON: Array[Texture2D] = [
 	preload("res://ui/ikon/banjir.svg"), preload("res://ui/ikon/konser.svg"),
 	preload("res://ui/ikon/mudik.svg"), preload("res://ui/ikon/demo.svg"),
 ]
-const ZONA_NAMA: Array[String] = ["Permukiman", "Perkantoran", "Pasar", "Sekolah"]
+const ZONA_NAMA: Array[String] = Demand.NAMA_ZONA
 const MODA_NAMA: Array[String] = ["Angkot", "Bus", "Kereta", "Jalur"]
 
 

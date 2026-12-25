@@ -69,6 +69,10 @@ func refresh() -> void:
 	_kendaraan.show_state(_state, _garis.offsets)
 
 
+func set_forecast(forecast: Forecast) -> void:
+	_data.forecast = forecast
+
+
 func set_speed(speed: int) -> void:
 	_kendaraan.speed = speed
 

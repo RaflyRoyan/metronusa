@@ -43,8 +43,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	# Jari yang diangkat di luar aplikasi tidak pernah dilaporkan.
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+	# Jari yang diangkat di luar aplikasi atau saat peta tersembunyi tidak pernah dilaporkan.
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] \
+			or (what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
 		_batal()
 
 

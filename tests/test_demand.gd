@@ -380,3 +380,21 @@ func test_penjelasan_kendaraan_penuh() -> void:
 	Demand.assign(s)
 	for g: GameState.Group in s.groups:
 		check(not Demand.explain(s, g).contains("Kendaraan penuh"), Demand.explain(s, g))
+
+
+func test_perkiraan_tidak_mengubah_state() -> void:
+	var s := _baru()
+	_langkah(s, 8)
+	_jaringan(s, ANGKOT, 1)
+	var isi := SaveStore.to_text(s)
+	var kira := Demand.preview(s)
+	check(SaveStore.to_text(s) == isi, "state tidak boleh berubah")
+	check(kira.size() == s.groups.size(), "semua kelompok harus ada")
+	Demand.refresh_all(s)
+	for i: int in kira.size():
+		var a: GameState.Group = kira[i]
+		var b: GameState.Group = s.groups[i]
+		check(a != b and a.from == b.from and a.to == b.to and a.trips == b.trips and a.share == b.share
+				and a.transit_cost == b.transit_cost and a.motor_cost == b.motor_cost and a.fare == b.fare
+				and a.lines == b.lines and a.motor_path == b.motor_path and a.carried == b.carried,
+				"kelompok %d harus sama dengan hitung ulang" % i)

@@ -4,7 +4,8 @@ extends "res://tests/test_case.gd"
 
 const Players := preload("res://tests/players.gd")
 const TAHUN := 12 * Balance.DAYS_PER_MONTH
-## Pemain campuran yang menyesuaikan tarif menang tidak lama sesudah hari ini di seed 1.
+## Pemain campuran yang menyesuaikan tarif menang di tahun 6,4 pada seed 1, tidak lama sebelum hari
+## ini.
 const HARI_MENANG := 6 * TAHUN + TAHUN / 2
 
 
