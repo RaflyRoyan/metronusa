@@ -45,6 +45,7 @@ func test_langkah() -> void:
 
 func test_kas_harian() -> void:
 	var s := Game.create(7)
+	s.cash = 1_000_000_000_000
 	Lines.open(s, KERETA, PackedInt32Array([_petak(4, 14), _petak(14, 14)]))
 	Lines.open(s, ANGKOT, PackedInt32Array([_petak(4, 14), _petak(14, 14)]))
 	var kereta := s.lines[0]
@@ -178,7 +179,7 @@ func test_bisa_diulang() -> void:
 ## Waktu satu langkah dengan 15 trayek berisi 6 halte. Angkanya dicetak untuk dipantau.
 func test_kecepatan_langkah() -> void:
 	var s := Game.create(7)
-	s.cash = 1_000_000_000_000
+	s.cash = 10_000_000_000_000
 	var jalan: Array[int] = []
 	for tile: int in s.road.size():
 		if s.road[tile] == 1:

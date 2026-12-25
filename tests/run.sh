@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Menjalankan semua test, satu proses per berkas secara paralel.
 # Batasi dengan nama berkas atau test:
-#   bash tests/run.sh test_city.gd test_balance.gd:test_campuran
+#   bash tests/run.sh test_city.gd test_balance.gd:test_campuran_1
 # Set GODOT jika godot tidak ada di PATH.
 cd "$(dirname "$0")/.." || exit 1
 godot="${GODOT:-$(command -v godot || ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_*/Godot_*_console.exe 2>/dev/null | tail -1)}"

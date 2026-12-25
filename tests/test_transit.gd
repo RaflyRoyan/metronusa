@@ -47,14 +47,14 @@ func test_rute_langsung() -> void:
 	var s := _baru()
 	var line := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	# 10 langkah angkot di jalan kosong, satu kendaraan bolak-balik.
-	check(_sama(Transit.headway(s, line), 25.0), "headway: %f" % Transit.headway(s, line))
+	check(_sama(Transit.headway(s, line), 20.0 * Balance.MODE_MINUTES[ANGKOT]), "headway: %f" % Transit.headway(s, line))
 	var t := _cari(s, _petak(4, 13), _petak(14, 16))
 	check(t != null, "rute harus ada")
 	if t == null:
 		return
 	check(_sama(t.walk, 3 * Balance.WALK_MINUTES), "walk: %f" % t.walk)
 	check(_sama(t.wait, Transit.headway(s, line) / 2.0), "wait harus setengah headway: %f" % t.wait)
-	check(_sama(t.ride, 12.5), "ride: %f" % t.ride)
+	check(_sama(t.ride, 10.0 * Balance.MODE_MINUTES[ANGKOT]), "ride: %f" % t.ride)
 	check(t.transfers == 0 and t.fare == Balance.DEFAULT_FARE[ANGKOT], "transit/tarif salah")
 	check(_sama(t.cost, _rumus(t)), "cost tidak sesuai rumus: %f" % t.cost)
 	check(t.lines == PackedInt32Array([line.id]), "lines salah")
@@ -66,7 +66,7 @@ func test_arah_balik() -> void:
 	var s := _baru()
 	_buka(s, ANGKOT, [_petak(4, 14), _petak(9, 14), _petak(14, 14)])
 	var t := _cari(s, _petak(14, 14), _petak(4, 14))
-	check(t != null and _sama(t.ride, 12.5) and t.walk == 0.0, "trayek harus dua arah")
+	check(t != null and _sama(t.ride, 10.0 * Balance.MODE_MINUTES[ANGKOT]) and t.walk == 0.0, "trayek harus dua arah")
 	check(t != null and t.board[0] == _petak(14, 14) and t.alight[0] == _petak(4, 14), "halte balik salah")
 
 
@@ -97,7 +97,7 @@ func test_transit() -> void:
 	check(t.alight == PackedInt32Array([_petak(14, 14), _petak(14, 24)]), "alight salah")
 	check(_sama(t.wait, (Transit.headway(s, datar) + Transit.headway(s, tegak)) / 2.0), "wait salah")
 	check(t.fare == datar.fare + tegak.fare, "tarif harus dijumlah")
-	check(_sama(t.ride, 12.5 + 11.0) and t.walk == 0.0, "ride/walk salah")
+	check(_sama(t.ride, 10.0 * (Balance.MODE_MINUTES[ANGKOT] + Balance.MODE_MINUTES[BUS])) and t.walk == 0.0, "ride/walk salah")
 	check(_sama(t.cost, _rumus(t)), "cost tidak sesuai rumus")
 
 
@@ -178,7 +178,7 @@ func test_tarif_ikut_dipertimbangkan() -> void:
 	var s := _baru()
 	var mahal := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
 	var murah := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14)])
-	Lines.set_fare(s, mahal.id, 30000)
+	Lines.set_fare(s, mahal.id, Balance.MAX_FARE)
 	var t := _cari(s, _petak(4, 14), _petak(14, 14))
 	check(t != null and t.lines == PackedInt32Array([murah.id]), "harus memilih yang murah")
 
@@ -199,15 +199,15 @@ func test_path_melewati_petak_dua_kali() -> void:
 	var s := _baru()
 	# Ke timur sampai 14, lalu balik ke barat melewati petak 9 untuk kedua kalinya.
 	var line := _buka(s, ANGKOT, [_petak(4, 14), _petak(14, 14), _petak(9, 14)])
-	check(_sama(Transit.headway(s, line), 2 * 15 * 1.25), "headway memakai seluruh path")
+	check(_sama(Transit.headway(s, line), 2 * 15 * Balance.MODE_MINUTES[ANGKOT]), "headway memakai seluruh path")
 	var t := _cari(s, _petak(14, 18), _petak(9, 10))
 	check(t != null and t.board[0] == _petak(14, 14) and t.alight[0] == _petak(9, 14), "halte salah")
-	check(t != null and _sama(t.ride, 5 * 1.25), "ride dari posisi halte, bukan petak pertama")
+	check(t != null and _sama(t.ride, 5 * Balance.MODE_MINUTES[ANGKOT]), "ride dari posisi halte, bukan petak pertama")
 	# Halte yang sama muncul dua kali di daftar halte.
 	var u := _baru()
 	_buka(u, ANGKOT, [_petak(9, 14), _petak(14, 14), _petak(9, 14), _petak(4, 14)])
 	t = _cari(u, _petak(14, 14), _petak(4, 14))
-	check(t != null and _sama(t.ride, 10 * 1.25), "posisi kedua halte berulang harus dipakai")
+	check(t != null and _sama(t.ride, 10 * Balance.MODE_MINUTES[ANGKOT]), "posisi kedua halte berulang harus dipakai")
 
 
 func test_harus_naik_trayek() -> void:

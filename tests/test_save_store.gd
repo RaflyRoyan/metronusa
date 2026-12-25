@@ -149,9 +149,10 @@ func test_simpanan_rusak() -> void:
 		[data, "period", 4], [data, "period", -1], [data, "day", 1.5], [data, "cash", 1e300],
 		[data, "result", 5], [data, "rng", -1], [data, "zones", []], [data, "zones", [1]],
 		[data, "next_line_id", 1], [data.zones[0], "id", 1], [data.zones[0], "tile", 1024],
-		[data.zones[0], "kind", 4], [data.zones[0], "size", _hex(0.0)], [data.lines[0], "mode", 3],
+		[data.zones[0], "kind", 4], [data.zones[0], "size", _hex(0.0)], [data.zones[0], "size", _hex(1e9)],
+		[data.lines[0], "mode", 3],
 		[data.lines[0], "id", 2], [data.lines[0], "stops", [1]], [data.lines[0], "stops", [0, 1023]],
-		[data.lines[0], "path", []], [data.lines[0], "path", [-1, 0]], [data.lines[0], "fleet", 51],
+		[data.lines[0], "path", []], [data.lines[0], "path", [-1, 0]], [data.lines[0], "fleet", Balance.MAX_FLEET + 1],
 		[data.groups[0], "from", 25], [data.groups[0], "to", -1], [data.groups[0], "lines", [99]],
 		[data.groups[0], "motor_path", [1024]], [data.groups[0], "motor_path", ["1"]],
 		[data.groups[0], "trips", _hex(-1.0)], [data.events[0], "kind", 4],
@@ -234,6 +235,34 @@ func test_simpanan_tidak_bisa_dimuat() -> void:
 	check(SaveStore.from_text(FileAccess.get_file_as_string(BERKAS + ".bak")).cash
 			== Balance.START_CASH, "cadangan utuh")
 	check(not FileAccess.file_exists(BERKAS + ".tmp"), "tidak ada berkas sementara")
+	_bersihkan()
+
+
+## Id trayek disimpan di PackedInt32Array, jadi id di atas 32 bit akan terpotong.
+func test_id_trayek_terbesar() -> void:
+	var data: Dictionary = JSON.parse_string(SaveStore.to_text(_ramai()))
+	var lama: float = data.lines[0].id
+	for g: Dictionary in data.groups:
+		g.lines = g.lines.filter(func(id: float) -> bool: return id != lama)
+	for kasus: Array in [[0x7FFFFFFE, true], [0x7FFFFFFF + 1, false]]:
+		data.lines[0].id = kasus[0]
+		data.next_line_id = kasus[0] + 1
+		check((SaveStore.from_text(JSON.stringify(data)) != null) == kasus[1], "id %d" % kasus[0])
+
+
+func test_gagal_mengganti_nama() -> void:
+	_bersihkan()
+	var s := Game.create(7)
+	check(SaveStore.save(s, BERKAS), "simpan 1")
+	check(SaveStore.save(s, BERKAS), "simpan 2")
+	# Folder di tempat berkas utama membuat langkah terakhir gagal.
+	DirAccess.remove_absolute(BERKAS)
+	DirAccess.make_dir_absolute(BERKAS)
+	s.cash = 111
+	check(not SaveStore.save(s, BERKAS), "harus gagal")
+	check(not FileAccess.file_exists(BERKAS + ".tmp"), "berkas sementara harus dibersihkan")
+	var muat := SaveStore.load_game(BERKAS)
+	check(muat != null and muat.cash == Balance.START_CASH, "cadangan harus tetap bisa dimuat")
 	_bersihkan()
 
 

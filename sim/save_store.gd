@@ -12,6 +12,11 @@ const _PETAK := Balance.MAP_SIZE * Balance.MAP_SIZE
 const _BULAT_MAKS := 9007199254740991
 ## Batas atas pecahan, supaya jumlah dan pangkatnya di simulasi tidak menjadi tak hingga.
 const _PECAHAN_MAKS := 1e12
+## Id trayek disimpan di PackedInt32Array.
+const _ID_MAKS := 0x7FFFFFFF
+## Batas ukuran zona. Kota sungguhan tidak sampai seribu, dan pada batas ini jumlah perjalanan
+## semua zona masih jauh di bawah _PECAHAN_MAKS.
+const _UKURAN_MAKS := 1e6
 ## Kelonggaran galat pembulatan untuk nilai yang batasnya 1.
 const _SATU := 1.000001
 
@@ -26,7 +31,7 @@ const _STATE := {
 	"road": [_Jenis.BYTE],
 	"low": [_Jenis.BYTE],
 	"bus_lane": [_Jenis.BYTE],
-	"next_line_id": [_Jenis.BULAT, 1, _BULAT_MAKS],
+	"next_line_id": [_Jenis.BULAT, 1, _ID_MAKS],
 	"road_load": [_Jenis.PECAHAN_BANYAK, 0.0, _PECAHAN_MAKS, _PETAK, _PETAK],
 	"share_history": [_Jenis.PECAHAN_BANYAK, 0.0, _SATU, 0, Balance.HISTORY_DAYS],
 	"avg_speed": [_Jenis.PECAHAN, 0.0, _SATU],
@@ -42,10 +47,10 @@ const _ZONE := {
 	"tile": [_Jenis.BULAT, 0, _PETAK - 1],
 	"kind": [_Jenis.BULAT, 0, GameState.ZoneKind.SEKOLAH],
 	# Ukuran mendekati nol membuat pembagian daya tarik tujuan menjadi nol per nol.
-	"size": [_Jenis.PECAHAN, 0.000001, _PECAHAN_MAKS],
+	"size": [_Jenis.PECAHAN, 0.000001, _UKURAN_MAKS],
 }
 const _LINE := {
-	"id": [_Jenis.BULAT, 1, _BULAT_MAKS],
+	"id": [_Jenis.BULAT, 1, _ID_MAKS],
 	"mode": [_Jenis.BULAT, 0, GameState.Mode.KERETA],
 	"stops": [_Jenis.BULAT_BANYAK, 0, _PETAK - 1, 2, _BULAT_MAKS],
 	"path": [_Jenis.BULAT_BANYAK, 0, _PETAK - 1, 2, _BULAT_MAKS],
@@ -67,7 +72,7 @@ const _GROUP := {
 	"motor_cost": [_Jenis.PECAHAN, -1.0, _PECAHAN_MAKS],
 	"transit_cost": [_Jenis.PECAHAN, -1.0, _PECAHAN_MAKS],
 	"fare": [_Jenis.BULAT, 0, _BULAT_MAKS],
-	"lines": [_Jenis.BULAT_BANYAK, 1, _BULAT_MAKS, 0, _BULAT_MAKS],
+	"lines": [_Jenis.BULAT_BANYAK, 1, _ID_MAKS, 0, _BULAT_MAKS],
 	"motor_path": [_Jenis.BULAT_BANYAK, 0, _PETAK - 1, 0, _BULAT_MAKS],
 	"carried": [_Jenis.PECAHAN, 0.0, _SATU],
 }

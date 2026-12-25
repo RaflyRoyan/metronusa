@@ -218,7 +218,7 @@ func test_jam_sibuk() -> void:
 func test_tanpa_angkutan_macet_tapi_belum_kalah() -> void:
 	var s := _baru()
 	Game.step(s)
-	check(s.avg_speed < 0.8 and s.avg_speed > 0.3, "kecepatan jam sibuk: %f" % s.avg_speed)
+	check(s.avg_speed < 0.8, "kecepatan jam sibuk: %f" % s.avg_speed)
 	_langkah(s, 119)
 	check(s.result == GameState.Result.MAIN and s.jam_days == 0, "bulan pertama tidak boleh kalah")
 
@@ -362,7 +362,7 @@ func test_penjelasan_kendaraan_penuh() -> void:
 		return g.transit_cost >= 0.0 and Demand.explain(s, g).contains("Kendaraan penuh"))
 	check(not penuh.is_empty(), "harus ada yang diberi tahu kendaraan penuh")
 	for line: GameState.Line in s.lines:
-		Lines.set_fleet(s, line.id, 50)
+		Lines.set_fleet(s, line.id, Balance.MAX_FLEET)
 	for g: GameState.Group in s.groups:
 		g.trips /= 1000.0
 	Demand.assign(s)

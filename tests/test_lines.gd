@@ -175,13 +175,13 @@ func test_armada() -> void:
 func test_batas() -> void:
 	var s := _dengan_trayek()
 	var id := s.lines[0].id
-	for n: int in [-1, 51]:
+	for n: int in [-1, Balance.MAX_FLEET + 1]:
 		_tolak(s, Lines.set_fleet.bind(s, id, n), "armada %d" % n)
-	for rupiah: int in [-1, 50001]:
+	for rupiah: int in [-1, Balance.MAX_FARE + 1]:
 		_tolak(s, Lines.set_fare.bind(s, id, rupiah), "tarif %d" % rupiah)
-	for rupiah: int in [0, 50000]:
+	for rupiah: int in [0, Balance.MAX_FARE]:
 		check(Lines.set_fare(s, id, rupiah) == "" and s.lines[0].fare == rupiah, "tarif %d harus boleh" % rupiah)
-	for n: int in [50, 0]:
+	for n: int in [Balance.MAX_FLEET, 0]:
 		check(Lines.set_fleet(s, id, n) == "" and s.lines[0].fleet == n, "armada %d harus boleh" % n)
 
 
@@ -221,6 +221,7 @@ func test_ubah_halte_saat_halte_lama_banjir() -> void:
 
 func test_ubah_rel() -> void:
 	var s := _baru()
+	s.cash = 1_000_000_000_000
 	Lines.open(s, KERETA, PackedInt32Array([0, 3]))
 	var kas := s.cash
 	check(Lines.set_stops(s, s.lines[0].id, PackedInt32Array([0, 5])) == "", "perpanjang rel")

@@ -292,6 +292,70 @@ func test_sentuhan_peta() -> void:
 	await _tutup(main)
 
 
+func test_geser_satu_jari_setelah_zoom() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	await tree.process_frame
+	main.commands.pick_tool(GameState.Mode.BUS)
+	_sentuh(0, Vector2(500, 300), true)
+	_sentuh(1, Vector2(600, 300), true)
+	_seret(1, Vector2(700, 300))
+	# Jari pertama diangkat, jari kedua terus menggeser.
+	_sentuh(0, Vector2(500, 300), false)
+	var zoom: float = main.map_view.zoom
+	var titik: Vector2 = main.map_view.screen_of(14 * L + 14)
+	_seret(1, Vector2(660, 330))
+	check(main.map_view.screen_of(14 * L + 14).distance_to(titik + Vector2(-40, 30)) < 1.0,
+			"peta harus mengikuti jari yang tersisa tanpa melompat")
+	check(main.map_view.zoom == zoom, "satu jari tidak boleh mengubah zoom")
+	_sentuh(1, Vector2(660, 330), false)
+	check(main.commands.tool.stops.is_empty(), "akhir geseran bukan ketukan")
+	await _tutup(main)
+
+
+func test_selesai_saat_alat_terbuka() -> void:
+	var main: Main = await _buka()
+	main.start_new(5)
+	main.commands.pick_tool(GameState.Mode.BUS)
+	main.commands.tap_tile(9 * L + 9)
+	main.commands.tap_tile(9 * L + 14)
+	_hampir_bangkrut(main)
+	main._process(1.0)
+	check(main.state.result == GameState.Result.KAS_HABIS and main.speed == 0, "permainan harus berakhir")
+	check(_semua_teks(main.dialogs).contains("Kas habis"), "layar akhir harus muncul di atas alat")
+	_tekan(main, "Permainan baru", main.dialogs)
+	check(main.state.result == GameState.Result.MAIN and not main.dialogs.visible, "kota baru harus dimulai")
+	check(main.commands.tool.mode == LineTool.NONE and not main.draft_bar.visible, "alat lama tidak boleh terbawa")
+	await _tutup(main)
+
+
+## Waktu berhenti selama kartu terbuka, jadi permainan baru berakhir setelah kartu ditutup.
+func test_selesai_setelah_dialog_ditutup() -> void:
+	for dialog: String in ["menu", "hapus"]:
+		var main: Main = await _buka()
+		main.start_new(5)
+		_buka_trayek(main, GameState.Mode.BUS)
+		_hampir_bangkrut(main)
+		if dialog == "menu":
+			main.open_menu()
+		else:
+			main.commands.ask_remove()
+		main._process(1.0)
+		check(main.state.result == GameState.Result.MAIN and main.state.day == 0, "%s: waktu harus berhenti" % dialog)
+		main.go_back()
+		main._process(1.0)
+		check(_semua_teks(main.dialogs).contains("Kas habis"), "%s: layar akhir harus muncul" % dialog)
+		check(not _teks_tombol(main.dialogs).has("Hapus trayek"), "%s: tombol lama harus hilang" % dialog)
+		await _tutup(main)
+
+
+## Kas habis tercapai pada pergantian hari berikutnya.
+func _hampir_bangkrut(main: Main) -> void:
+	main.state.cash = -1_000_000_000_000
+	main.state.negative_days = Balance.BANKRUPT_DAYS - 1
+	main.set_speed(1)
+
+
 func test_kejadian_dan_hitungan_mundur() -> void:
 	var main: Main = await _buka()
 	main.start_new(5)

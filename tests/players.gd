@@ -1,0 +1,227 @@
+extends RefCounted
+## Pemain otomatis untuk menguji keseimbangan. Semua perubahan lewat `Lines` dengan harga penuh,
+## dan keputusannya hanya memakai yang terlihat di layar: peta, kas, serta penumpang, untung,
+## dan tanda "penuh" di panel trayek.
+
+const ANGKOT := GameState.Mode.ANGKOT
+const BUS := GameState.Mode.BUS
+const KERETA := GameState.Mode.KERETA
+
+## Armada saat trayek dibuka, diurutkan sesuai GameState.Mode.
+const _ARMADA_AWAL: Array[int] = [8, 6, 2]
+## Uang yang selalu disisakan.
+const _CADANGAN := 1_000_000_000
+const _LANGKAH_TARIF := 500
+const _TARIF_TERENDAH := 4000
+## Penumpang per kursi per hari. Di atasnya kereta ditambah, di bawahnya kereta dikurangi.
+const _KERETA_RAMAI := 14.0
+const _KERETA_SEPI := 8.0
+## Tarif naik saat trayek penuh dan turun saat merugi.
+const TARIF_MENYESUAIKAN := -1
+
+
+class Hasil:
+	var state: GameState
+	var kas_terendah: int
+	## Rata-rata avg_speed tiap tahun yang selesai.
+	var laju_tahunan := PackedFloat64Array()
+
+	func ringkasan(nama: String, game_seed: int) -> String:
+		return "%s seed %d: %s tahun %.1f, porsi %.0f%%, kas terendah %s" % [nama, game_seed,
+				GameState.Result.find_key(state.result), state.day / (12.0 * Balance.DAYS_PER_MONTH),
+				Demand.share(state) * 100.0, Rupiah.short(kas_terendah)]
+
+
+## Angkot dari rumah di pinggir ke tengah kota.
+static func hanya_angkot() -> Array:
+	return [
+		[ANGKOT, [25, 3, 22, 5, 19, 6, 19, 9, 19, 13]],
+		[ANGKOT, [29, 11, 27, 8, 23, 8, 19, 9, 19, 13]],
+		[ANGKOT, [24, 26, 24, 21, 24, 18, 24, 14, 19, 14]],
+		[ANGKOT, [2, 9, 4, 9, 7, 9, 10, 9, 13, 9]],
+		[ANGKOT, [27, 3, 27, 8, 27, 14, 24, 14, 19, 14]],
+		[ANGKOT, [4, 3, 7, 3, 9, 5, 9, 9, 13, 9]],
+		[ANGKOT, [27, 21, 27, 18, 23, 18, 19, 18, 18, 14]],
+		[ANGKOT, [12, 29, 9, 28, 9, 23, 9, 18, 11, 18]],
+		[ANGKOT, [3, 25, 9, 24, 9, 18, 14, 18, 18, 18]],
+		[ANGKOT, [17, 5, 14, 7, 14, 10, 14, 13, 14, 17]],
+		[ANGKOT, [6, 29, 9, 28, 9, 24, 14, 22, 14, 18, 14, 14]],
+		[ANGKOT, [4, 3, 4, 6, 4, 9, 4, 14, 9, 14]],
+		[ANGKOT, [2, 14, 5, 14, 9, 14, 13, 14, 17, 14]],
+		[ANGKOT, [4, 23, 4, 14, 7, 14, 9, 10, 13, 9]],
+	]
+
+
+## Bus lintas kota yang menutup semua rumah, lalu jalur tambahan di koridor yang penuh.
+static func hanya_bus() -> Array:
+	return _bus_utama() + [
+		[BUS, [2, 9, 6, 9, 10, 9, 13, 9, 17, 9, 23, 8, 29, 8, 29, 11]],
+		[BUS, [24, 26, 27, 21, 27, 18, 23, 18, 19, 18, 14, 18, 11, 18]],
+		[BUS, [6, 29, 9, 28, 9, 24, 14, 22, 14, 18, 14, 14]],
+		[BUS, [27, 21, 27, 14, 24, 14, 24, 8, 19, 9, 14, 9]],
+		[BUS, [25, 3, 27, 8, 24, 8, 19, 9, 18, 14]],
+		[BUS, [4, 23, 4, 14, 4, 9, 9, 9, 13, 9]],
+		[BUS, [7, 3, 12, 4, 14, 8, 14, 13, 19, 14]],
+		[BUS, [12, 29, 9, 25, 14, 24, 14, 18, 17, 14]],
+		[BUS, [29, 11, 27, 8, 24, 8, 24, 14, 19, 14]],
+		[BUS, [3, 25, 4, 18, 9, 18, 14, 18, 18, 18]],
+	]
+
+
+## Jalur pendek dari pinggir ke tengah, supaya yang pertama cepat terbeli.
+static func hanya_kereta() -> Array:
+	return [
+		[KERETA, [17, 4, 17, 13]],
+		[KERETA, [30, 11, 23, 11, 18, 12, 15, 13]],
+		[KERETA, [2, 11, 7, 10, 13, 12]],
+		[KERETA, [24, 26, 23, 17, 18, 13]],
+		[KERETA, [7, 2, 13, 11, 16, 13]],
+		[KERETA, [28, 21, 23, 17, 17, 14]],
+		[KERETA, [12, 29, 10, 23, 11, 17, 15, 13]],
+		[KERETA, [6, 28, 3, 23, 3, 16, 11, 17]],
+		[KERETA, [25, 2, 23, 10, 18, 11, 15, 13]],
+	]
+
+
+## Angkot pengumpan dulu, bus di jalur khusus dari semua penjuru, lalu kereta di koridor
+## selatan-utara dan barat-timur yang paling ramai.
+static func campuran() -> Array:
+	var bus: Array = _bus_utama()
+	return [
+		[ANGKOT, [25, 3, 22, 5, 19, 6, 19, 9, 19, 13]],
+		bus[0], bus[1], bus[2], bus[3], bus[4],
+		[KERETA, [24, 26, 27, 22, 23, 17, 17, 14, 17, 10, 17, 4]],
+		bus[5],
+		[KERETA, [2, 11, 7, 10, 14, 12, 18, 13, 23, 11, 30, 11]],
+		[BUS, [2, 9, 6, 9, 10, 9, 13, 9, 17, 9, 23, 8, 29, 8, 29, 11]],
+		[KERETA, [6, 28, 12, 29, 10, 23, 11, 17, 15, 13]],
+		[ANGKOT, [27, 21, 27, 18, 23, 18, 19, 18, 18, 14]],
+		[KERETA, [7, 2, 3, 6, 13, 11, 16, 13]],
+	]
+
+
+static func _bus_utama() -> Array:
+	return [
+		[BUS, [2, 14, 5, 14, 9, 14, 13, 14, 17, 14, 20, 14, 24, 14, 27, 14, 29, 11]],
+		[BUS, [4, 6, 4, 3, 7, 3, 9, 6, 9, 9, 13, 9, 14, 13, 18, 14]],
+		[BUS, [6, 29, 4, 26, 4, 23, 4, 18, 4, 14, 9, 14, 13, 14, 17, 14]],
+		[BUS, [12, 29, 9, 27, 9, 23, 9, 18, 13, 18, 14, 14, 14, 10]],
+		[BUS, [24, 26, 24, 21, 24, 18, 19, 18, 18, 14, 19, 10]],
+		[BUS, [25, 3, 22, 4, 17, 5, 14, 7, 14, 10, 14, 14, 12, 18]],
+	]
+
+
+## Memainkan satu permainan sampai selesai atau sampai hari `sampai_hari`. `rencana` berisi
+## [moda, [x1, y1, x2, y2, ...]] sesuai urutan pembangunan. `tarif` adalah
+## TARIF_MENYESUAIKAN atau rupiah yang dipakai semua trayek.
+static func main(game_seed: int, rencana: Array, tarif: int = TARIF_MENYESUAIKAN,
+		sampai_hari: int = Balance.MAX_DAYS) -> Hasil:
+	var s: GameState = Game.create(game_seed)
+	var hasil := Hasil.new()
+	hasil.state = s
+	hasil.kas_terendah = s.cash
+	var berikutnya: int = 0
+	var laju: float = 0.0
+	while s.result == GameState.Result.MAIN and s.day < sampai_hari:
+		# Keputusan diambil setelah jam sibuk pagi, saat tanda "penuh" terlihat.
+		if s.period == 1 and s.day % 10 == 0:
+			if s.day % Balance.DAYS_PER_MONTH == 0:
+				_atur_trayek(s, tarif)
+			if berikutnya < rencana.size() \
+					and _buka(s, rencana[berikutnya][0], petak(rencana[berikutnya][1]), tarif):
+				berikutnya += 1
+		Game.step(s)
+		laju += s.avg_speed
+		hasil.kas_terendah = mini(hasil.kas_terendah, s.cash)
+		if s.period == 0 and s.day % (12 * Balance.DAYS_PER_MONTH) == 0:
+			hasil.laju_tahunan.append(
+					laju / (12 * Balance.DAYS_PER_MONTH * Balance.PERIODS_PER_DAY))
+			laju = 0.0
+	return hasil
+
+
+## Pasangan x, y menjadi nomor petak.
+static func petak(titik: Array) -> PackedInt32Array:
+	var tiles := PackedInt32Array()
+	for i: int in range(0, titik.size(), 2):
+		tiles.append(titik[i + 1] * Balance.MAP_SIZE + titik[i])
+	return tiles
+
+
+## Untung semua trayek kemarin dikali sebulan, ditambah subsidi.
+static func _untung_bulanan(s: GameState) -> int:
+	var harian: int = 0
+	for line: GameState.Line in s.lines:
+		harian += line.income - line.cost
+	return harian * Balance.DAYS_PER_MONTH + Balance.MONTHLY_SUBSIDY
+
+
+## Kas yang boleh dibelanjakan. Saat merugi, biaya tiga bulan ke depan ikut disisakan.
+static func _bebas(s: GameState) -> int:
+	return s.cash - _CADANGAN - maxi(0, -3 * _untung_bulanan(s))
+
+
+## Membuka trayek berikutnya jika terbeli lengkap dengan armada dan jalur khususnya.
+static func _buka(s: GameState, mode: int, halte: PackedInt32Array, tarif: int) -> bool:
+	var armada: int = _ARMADA_AWAL[mode]
+	var biaya: int = Lines.quote(s, mode, halte)
+	if biaya == 0:
+		return false
+	biaya += (armada - 1) * Balance.VEHICLE_PRICE[mode]
+	var jalur := PackedInt32Array()
+	if mode == BUS:
+		jalur = _petak_macet(s, Lines.route(s, mode, halte))
+		biaya += jalur.size() * Balance.BUS_LANE_PRICE
+	if biaya > _bebas(s) or Lines.open(s, mode, halte) != "":
+		return false
+	var id: int = s.lines.back().id
+	Lines.set_fleet(s, id, armada)
+	Lines.set_bus_lane(s, jalur, true)
+	if tarif >= 0:
+		Lines.set_fare(s, id, tarif)
+	return true
+
+
+## Petak merah di lapisan kemacetan yang belum berjalur khusus.
+static func _petak_macet(s: GameState, path: PackedInt32Array) -> PackedInt32Array:
+	var macet := PackedInt32Array()
+	for tile: int in path:
+		if s.bus_lane[tile] == 0 and not macet.has(tile) \
+				and s.road_load[tile] > 0.7 * Balance.ROAD_CAPACITY:
+			macet.append(tile)
+	return macet
+
+
+## Pemeriksaan bulanan: armada, tarif, lalu jalur khusus.
+static func _atur_trayek(s: GameState, tarif: int) -> void:
+	var penuh := {}
+	for g: GameState.Group in s.groups:
+		if g.carried < 1.0:
+			for id: int in g.lines:
+				penuh[id] = true
+	for line: GameState.Line in s.lines:
+		if not Transit.is_running(s, line) or s.day - line.opened_day < Balance.DAYS_PER_MONTH:
+			continue
+		var ramai: bool = penuh.has(line.id)
+		var sepi: bool = not ramai and line.income < line.cost
+		if line.mode == KERETA:
+			var per_kursi: float = line.riders \
+					/ float(line.fleet * Balance.VEHICLE_CAPACITY[KERETA])
+			ramai = ramai and per_kursi > _KERETA_RAMAI
+			sepi = per_kursi < _KERETA_SEPI
+		if ramai and line.fleet < Balance.MAX_FLEET:
+			var tambah: int = mini(Balance.MAX_FLEET - line.fleet, ceili(line.fleet / 4.0))
+			if tambah * Balance.VEHICLE_PRICE[line.mode] <= _bebas(s):
+				Lines.set_fleet(s, line.id, line.fleet + tambah)
+		elif ramai and tarif == TARIF_MENYESUAIKAN:
+			Lines.set_fare(s, line.id, mini(Balance.MAX_FARE, line.fare + _LANGKAH_TARIF))
+		elif sepi:
+			if line.fleet > 2:
+				Lines.set_fleet(s, line.id, line.fleet - 1)
+			if tarif == TARIF_MENYESUAIKAN and line.fare > _TARIF_TERENDAH:
+				Lines.set_fare(s, line.id, line.fare - _LANGKAH_TARIF)
+	for line: GameState.Line in s.lines:
+		if line.mode == BUS:
+			var jalur: PackedInt32Array = _petak_macet(s, line.path)
+			if jalur.size() * Balance.BUS_LANE_PRICE <= _bebas(s):
+				Lines.set_bus_lane(s, jalur, true)

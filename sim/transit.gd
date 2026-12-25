@@ -201,10 +201,12 @@ class Tujuan:
 	var lanjut: Array[PackedInt32Array] = []
 
 
-static func headway(s: GameState, line: GameState.Line) -> float:
+## `lambat` di sini dan di build() adalah hasil Roads.slowdowns() untuk beban saat ini.
+static func headway(s: GameState, line: GameState.Line,
+		lambat: PackedFloat64Array = Roads.slowdowns(s)) -> float:
 	if not is_running(s, line):
 		return INF
-	return _headway_of(line, _minutes(s, line))
+	return _headway_of(line, _minutes(s, line, lambat))
 
 
 static func is_running(s: GameState, line: GameState.Line) -> bool:
@@ -212,7 +214,7 @@ static func is_running(s: GameState, line: GameState.Line) -> bool:
 		return false
 	if line.mode == GameState.Mode.ANGKOT and Events.is_active(s, GameState.EventKind.DEMO):
 		return false
-	if line.mode == GameState.Mode.KERETA:
+	if line.mode == GameState.Mode.KERETA or not Events.is_active(s, GameState.EventKind.BANJIR):
 		return true
 	for tile: int in line.path:
 		if Roads.is_closed(s, tile):
@@ -220,26 +222,35 @@ static func is_running(s: GameState, line: GameState.Line) -> bool:
 	return true
 
 
-static func build(s: GameState) -> Network:
+static func build(s: GameState,
+		lambat: PackedFloat64Array = Roads.slowdowns(s)) -> Network:
 	var daftar: Array[GameState.Line] = s.lines.filter(
 			func(line: GameState.Line) -> bool: return is_running(s, line))
 	daftar.sort_custom(func(a: GameState.Line, b: GameState.Line) -> bool: return a.id < b.id)
 	var net := Network.new()
 	for line: GameState.Line in daftar:
-		net._add_line(line, _minutes(s, line))
+		net._add_line(line, _minutes(s, line, lambat))
 	net._connect_transfers()
 	return net
 
 
 ## Menit tempuh kumulatif di tiap petak path. Satu langkah bernilai rata-rata kedua petaknya,
 ## supaya waktunya sama ke dua arah.
-static func _minutes(s: GameState, line: GameState.Line) -> PackedFloat64Array:
+static func _minutes(s: GameState, line: GameState.Line,
+		lambat: PackedFloat64Array) -> PackedFloat64Array:
 	var menit := PackedFloat64Array()
 	menit.resize(line.path.size())
-	var sebelum: float = Roads.tile_minutes(s, line.path[0], line.mode)
-	for i: int in range(1, line.path.size()):
-		var ini: float = Roads.tile_minutes(s, line.path[i], line.mode)
-		menit[i] = menit[i - 1] + (sebelum + ini) / 2.0
+	var dasar: float = Balance.MODE_MINUTES[line.mode]
+	var kereta: bool = line.mode == GameState.Mode.KERETA
+	var bus: bool = line.mode == GameState.Mode.BUS
+	var sebelum: float = 0.0
+	for i: int in line.path.size():
+		var tile: int = line.path[i]
+		# Sama dengan Roads.tile_minutes().
+		var bebas: bool = kereta or (bus and s.bus_lane[tile] == 1)
+		var ini: float = dasar if bebas else dasar * lambat[tile]
+		if i > 0:
+			menit[i] = menit[i - 1] + (sebelum + ini) / 2.0
 		sebelum = ini
 	return menit
 

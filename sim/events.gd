@@ -53,7 +53,10 @@ static func start(s: GameState, kind: int, zone: int = -1) -> void:
 
 
 static func is_active(s: GameState, kind: int) -> bool:
-	return s.events.any(func(e: GameState.Event) -> bool: return e.kind == kind and e.berlaku(s.day))
+	for e: GameState.Event in s.events:
+		if e.kind == kind and e.berlaku(s.day):
+			return true
+	return false
 
 
 ## Pengali perjalanan kelompok ini pada periode sekarang. Beberapa kejadian saling dikalikan.

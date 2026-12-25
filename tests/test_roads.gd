@@ -43,14 +43,15 @@ func test_jalan_penuh_lebih_lambat() -> void:
 		var kosong := Roads.tile_minutes(s, 0, mode)
 		s.road_load[0] = 2.0 * Balance.ROAD_CAPACITY
 		var penuh := Roads.tile_minutes(s, 0, mode)
-		check(is_equal_approx(penuh, kosong * (1.0 + 0.15 * 16.0)), "moda %d: rumus macet salah, %f" % [mode, penuh])
+		check(is_equal_approx(penuh, kosong * (1.0 + 0.15 * pow(2.0, Balance.CONGESTION_POWER))), "moda %d: rumus macet salah, %f" % [mode, penuh])
 		s.road_load[0] = 100.0 * Balance.ROAD_CAPACITY
 		check(is_equal_approx(Roads.tile_minutes(s, 0, mode), kosong * 20.0), "moda %d: maksimal 20x dasar" % mode)
 
 
 func test_jalur_khusus() -> void:
 	var s := _kota()
-	s.road_load[0] = 2.0 * Balance.ROAD_CAPACITY
+	# Cukup rendah supaya batas MAX_SLOWDOWN tidak tercapai.
+	s.road_load[0] = 1.2 * Balance.ROAD_CAPACITY
 	var motor := Roads.tile_minutes(s, 0, Roads.MOTOR)
 	var angkot := Roads.tile_minutes(s, 0, GameState.Mode.ANGKOT)
 	s.bus_lane[0] = 1
@@ -58,7 +59,7 @@ func test_jalur_khusus() -> void:
 			"bus di jalur khusus harus secepat jalan kosong")
 	check(Roads.tile_minutes(s, 0, Roads.MOTOR) > motor, "motor harus lebih lambat di samping jalur khusus")
 	check(Roads.tile_minutes(s, 0, GameState.Mode.ANGKOT) > angkot, "angkot harus lebih lambat di samping jalur khusus")
-	check(is_equal_approx(Roads.tile_minutes(s, 0, Roads.MOTOR), 1.0 + 0.15 * pow(2.0 / 0.6, 4.0)),
+	check(is_equal_approx(Roads.tile_minutes(s, 0, Roads.MOTOR), 1.0 + 0.15 * pow(1.2 / 0.6, Balance.CONGESTION_POWER)),
 			"kapasitas motor harus dikali 0,6")
 
 
@@ -124,6 +125,6 @@ func test_kecepatan_rata_rata() -> void:
 	check(Roads.average_speed(s) == 1.0, "tanpa beban harus 1")
 	s.road_load[0] = 2.0 * Balance.ROAD_CAPACITY
 	s.road_load[1] = Balance.ROAD_CAPACITY
-	var harapan := (2.0 / 3.4 + 1.0 / 1.15) / 3.0
+	var harapan := (2.0 / (1.0 + 0.15 * pow(2.0, Balance.CONGESTION_POWER)) + 1.0 / 1.15) / 3.0
 	check(is_equal_approx(Roads.average_speed(s), harapan),
 			"harap %f, dapat %f" % [harapan, Roads.average_speed(s)])

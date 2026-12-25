@@ -69,8 +69,10 @@ static func assign(s: GameState) -> void:
 			perlu = perlu or not jalan.has(id)
 		if perlu:
 			ulang.append(g)
+	# Beban jalan baru ditulis ulang di akhir, jadi satu hitungan cukup untuk semuanya.
+	var lambat: PackedFloat64Array = Roads.slowdowns(s)
 	if not ulang.is_empty():
-		_refresh(s, ulang)
+		_refresh(s, ulang, lambat)
 
 	# Permintaan dihitung per trayek dulu, supaya hasilnya tidak bergantung urutan kelompok.
 	var porsi_periode: float = Balance.PERIOD_SHARE[s.period]
@@ -96,7 +98,7 @@ static func assign(s: GameState) -> void:
 	for id: int in jalan:
 		var line: GameState.Line = jalan[id]
 		# Jumlah kendaraan lewat di satu titik, kedua arah.
-		lewat[id] = 2.0 * Balance.PERIOD_MINUTES / Transit.headway(s, line)
+		lewat[id] = 2.0 * Balance.PERIOD_MINUTES / Transit.headway(s, line, lambat)
 		var diminta: float = permintaan.get(id, 0.0)
 		var muat: float = lewat[id] * Balance.VEHICLE_CAPACITY[line.mode]
 		rasio[id] = muat / diminta if diminta > muat else 1.0
@@ -189,14 +191,10 @@ static func _target(g: GameState.Group) -> float:
 
 
 ## Menghitung ulang rute dan biaya motor serta angkutan umum dengan beban jalan saat ini.
-static func _refresh(s: GameState, groups: Array[GameState.Group]) -> void:
-	var jalan: AStar2D = Roads.build(s)
-	var angkutan: Transit.Network = Transit.build(s)
-	var menit := PackedFloat64Array()
-	menit.resize(s.road.size())
-	for tile: int in s.road.size():
-		if s.road[tile] == 1:
-			menit[tile] = Roads.tile_minutes(s, tile, Roads.MOTOR)
+static func _refresh(s: GameState, groups: Array[GameState.Group],
+		lambat: PackedFloat64Array = Roads.slowdowns(s)) -> void:
+	var jalan: AStar2D = Roads.build(s, lambat)
+	var angkutan: Transit.Network = Transit.build(s, lambat)
 	for g: GameState.Group in groups:
 		var asal: int = s.zones[g.from].tile
 		var ke: int = s.zones[g.to].tile
@@ -207,7 +205,8 @@ static func _refresh(s: GameState, groups: Array[GameState.Group]) -> void:
 			# Satu langkah bernilai rata-rata kedua petaknya, sama seperti angkutan umum.
 			var tempuh: float = 0.0
 			for i: int in range(1, g.motor_path.size()):
-				tempuh += (menit[g.motor_path[i - 1]] + menit[g.motor_path[i]]) / 2.0
+				tempuh += Balance.MOTOR_MINUTES \
+						* (lambat[g.motor_path[i - 1]] + lambat[g.motor_path[i]]) / 2.0
 			g.motor_cost = tempuh + _motor_money(g.motor_path) / Balance.RUPIAH_PER_MINUTE
 		var trip: Transit.Trip = angkutan.find(asal, ke)
 		g.transit_cost = -1.0 if trip == null else trip.cost
