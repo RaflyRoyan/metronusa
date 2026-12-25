@@ -5,7 +5,7 @@ extends "res://tests/test_case.gd"
 const Players := preload("res://tests/players.gd")
 const TAHUN := 12 * Balance.DAYS_PER_MONTH
 ## Pemain campuran yang menyesuaikan tarif menang tidak lama sesudah hari ini di seed 1.
-const HARI_MENANG := 6 * TAHUN + TAHUN / 4
+const HARI_MENANG := 6 * TAHUN + TAHUN / 2
 
 
 func test_diam_saja_1() -> void:
@@ -33,15 +33,15 @@ func test_hanya_angkot_3() -> void:
 
 
 func test_hanya_bus_1() -> void:
-	_satu_moda("hanya bus", 1, Players.hanya_bus(), Players.BUS)
+	_hanya_bus(1)
 
 
 func test_hanya_bus_2() -> void:
-	_satu_moda("hanya bus", 2, Players.hanya_bus(), Players.BUS)
+	_hanya_bus(2)
 
 
 func test_hanya_bus_3() -> void:
-	_satu_moda("hanya bus", 3, Players.hanya_bus(), Players.BUS)
+	_hanya_bus(3)
 
 
 func test_hanya_kereta_1() -> void:
@@ -242,10 +242,19 @@ func _satu_moda(nama: String, game_seed: int, rencana: Array, moda: int) -> void
 	check(h.state.lines.size() > 0, "pemain harus sempat membangun")
 
 
+## Bus paling dekat dengan kemenangan, jadi harus kalah dengan jarak yang jelas.
+func _hanya_bus(game_seed: int) -> void:
+	var h: Players.Hasil = _main("hanya bus", game_seed, [], Players.BUS, Players.TARIF_MENYESUAIKAN,
+			Balance.MAX_DAYS, Players.gaya_bus())
+	check(h.state.result != GameState.Result.MENANG, "hanya bus tidak boleh menang")
+	check(h.porsi_tertinggi <= 0.55, "porsi hanya bus terlalu dekat: %.3f" % h.porsi_tertinggi)
+
+
 ## Keadaan akhir juga harus bisa disimpan dan dimuat.
 func _main(nama: String, game_seed: int, rencana: Array, lanjutan: int,
-		tarif: int = Players.TARIF_MENYESUAIKAN, sampai_hari: int = Balance.MAX_DAYS) -> Players.Hasil:
-	var h: Players.Hasil = Players.main(game_seed, rencana, lanjutan, tarif, sampai_hari)
+		tarif: int = Players.TARIF_MENYESUAIKAN, sampai_hari: int = Balance.MAX_DAYS,
+		gaya: Players.Gaya = Players.Gaya.new()) -> Players.Hasil:
+	var h: Players.Hasil = Players.main(game_seed, rencana, lanjutan, tarif, sampai_hari, gaya)
 	print(h.ringkasan(nama, game_seed))
 	var teks: String = SaveStore.to_text(h.state)
 	var muat: GameState = SaveStore.from_text(teks)

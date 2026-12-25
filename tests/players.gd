@@ -13,12 +13,13 @@ const KERETA := GameState.Mode.KERETA
 const _ARMADA_AWAL: Array[int] = [8, 6, 1]
 ## Uang yang selalu disisakan.
 const _CADANGAN := 1_000_000_000
+## Kas yang mengakhiri tarif nol, dan kas paling sedikit untuk membangun selama tarif nol.
+const _KAS_BERHENTI_GRATIS := 3_000_000_000
+const _KAS_MEMBANGUN_GRATIS := 8_000_000_000
 ## Perubahan tarif sebulan.
 const _LANGKAH_TARIF := 1000
 ## Tarif terendah saat mencari untung.
 const _TARIF_TERENDAH := 2000
-## Jarak antarhalte di trayek yang dirancang sendiri, dalam petak.
-const _JARAK_HALTE := 6
 ## Lapisan kemacetan mulai mewarnai petak dari sini.
 const _MACET := MapOverlay.TINGKAT[0]
 ## Tarif dicoba naik atau turun tiap bulan, ke arah yang menambah pendapatan.
@@ -27,9 +28,24 @@ const TARIF_MENYESUAIKAN := -1
 const BERHENTI := -1
 
 
+## Cara main yang bisa diubah. Nilai awalnya dipakai semua pemain kecuali disebut lain.
+class Gaya:
+	## Jarak antarhalte di trayek yang dirancang sendiri, dalam petak.
+	var jarak_halte: int = 6
+	var armada: Array[int] = _ARMADA_AWAL.duplicate()
+	var maks_trayek: int = 1000
+	var maks_tarif: int = Balance.MAX_FARE
+	## Sesudah hari ini, semua tarif dinolkan begitu kas melewati `kas_gratis`, dan dikembalikan
+	## saat kas tinggal `_KAS_BERHENTI_GRATIS`.
+	var hari_gratis: int = Balance.MAX_DAYS
+	var kas_gratis: int = 50_000_000_000
+
+
 class Hasil:
 	var state: GameState
 	var kas_terendah: int
+	## Porsi 30 hari tertinggi.
+	var porsi_tertinggi: float = 0.0
 	## Rata-rata avg_speed tiap tahun yang selesai.
 	var laju_tahunan := PackedFloat64Array()
 
@@ -37,7 +53,8 @@ class Hasil:
 		return "%s seed %d: %s tahun %.1f, porsi %.0f%%, kas terendah %s" % [nama, game_seed,
 				GameState.Result.find_key(state.result), state.day / (12.0 * Balance.DAYS_PER_MONTH),
 				Demand.share(state) * 100.0, Rupiah.short(kas_terendah)] \
-				+ ", kas akhir %s, %d trayek" % [Rupiah.short(state.cash), state.lines.size()]
+				+ ", kas akhir %s, %d trayek, porsi tertinggi %.1f%%" % [Rupiah.short(state.cash),
+				state.lines.size(), porsi_tertinggi * 100.0]
 
 
 ## Angkot dari rumah di pinggir ke tengah kota.
@@ -74,6 +91,17 @@ static func hanya_bus() -> Array:
 		[BUS, [29, 11, 27, 8, 24, 8, 24, 14, 19, 14]],
 		[BUS, [3, 25, 4, 18, 9, 18, 14, 18, 18, 18]],
 	]
+
+
+## Bus yang pernah menang di seed 2: halte jarang, tarif dibatasi, lalu semua bus gratis di akhir.
+static func gaya_bus() -> Gaya:
+	var gaya := Gaya.new()
+	gaya.jarak_halte = 10
+	gaya.armada[BUS] = 8
+	gaya.maks_trayek = 110
+	gaya.maks_tarif = 12_000
+	gaya.hari_gratis = 6 * 12 * Balance.DAYS_PER_MONTH
+	return gaya
 
 
 ## Jalur pendek dari pinggir ke tengah, supaya yang pertama cepat terbeli.
@@ -126,7 +154,7 @@ static func _bus_utama() -> Array:
 ## [moda, [x1, y1, x2, y2, ...]] sesuai urutan pembangunan. Sesudahnya trayek bermoda `lanjutan`
 ## dibangun selama ada uang. `tarif` adalah TARIF_MENYESUAIKAN atau rupiah untuk semua trayek.
 static func main(game_seed: int, rencana: Array, lanjutan: int, tarif: int = TARIF_MENYESUAIKAN,
-		sampai_hari: int = Balance.MAX_DAYS) -> Hasil:
+		sampai_hari: int = Balance.MAX_DAYS, gaya: Gaya = Gaya.new()) -> Hasil:
 	var s: GameState = Game.create(game_seed)
 	var hasil := Hasil.new()
 	hasil.state = s
@@ -134,27 +162,35 @@ static func main(game_seed: int, rencana: Array, lanjutan: int, tarif: int = TAR
 	var berikutnya: int = 0
 	var dilayani := {}
 	var selesai: bool = false
+	## Id trayek -> tarif sebelum dinolkan. Kosong jika tarif berbayar.
+	var tarif_lama := {}
 	## Id trayek -> [pendapatan bulan lalu, arah perubahan tarif].
 	var catatan := {}
 	var laju: float = 0.0
 	while s.result == GameState.Result.MAIN and s.day < sampai_hari:
 		# Keputusan diambil setelah jam sibuk pagi, saat tanda "penuh" terlihat.
 		if s.period == 1 and s.day % 10 == 0:
+			_atur_gratis(s, gaya, tarif_lama)
+			var gratis: bool = not tarif_lama.is_empty()
 			if s.day % Balance.DAYS_PER_MONTH == 0:
-				_atur_trayek(s, tarif, catatan, selesai)
-			if berikutnya < rencana.size():
-				if _buka(s, rencana[berikutnya][0], petak(rencana[berikutnya][1]), tarif):
+				_atur_trayek(s, tarif, catatan, selesai, gratis, gaya)
+			if gratis and s.cash <= _KAS_MEMBANGUN_GRATIS:
+				pass
+			elif berikutnya < rencana.size():
+				if _buka(s, rencana[berikutnya][0], petak(rencana[berikutnya][1]), tarif, gaya):
 					berikutnya += 1
-			elif lanjutan != BERHENTI:
+			elif lanjutan != BERHENTI and s.lines.size() < gaya.maks_trayek:
 				var g: GameState.Group = _arus_terbesar(s, dilayani)
 				if g == null:
 					selesai = true
 					dilayani.clear()
-				elif _buka(s, lanjutan, _rancang(s, lanjutan, g), tarif):
+				elif _buka(s, lanjutan, _rancang(s, lanjutan, g, gaya), tarif, gaya):
 					dilayani[Vector2i(g.from, g.to)] = true
 		Game.step(s)
 		laju += s.avg_speed
 		hasil.kas_terendah = mini(hasil.kas_terendah, s.cash)
+		if s.share_history.size() == Balance.HISTORY_DAYS:
+			hasil.porsi_tertinggi = maxf(hasil.porsi_tertinggi, Demand.share(s))
 		if s.period == 0 and s.day % (12 * Balance.DAYS_PER_MONTH) == 0:
 			hasil.laju_tahunan.append(
 					laju / (12 * Balance.DAYS_PER_MONTH * Balance.PERIODS_PER_DAY))
@@ -196,10 +232,11 @@ static func _arus_terbesar(s: GameState, dilayani: Dictionary) -> GameState.Grou
 
 
 ## Trayek langsung untuk satu kelompok, dengan halte berjarak rata di sepanjang rutenya.
-static func _rancang(s: GameState, mode: int, g: GameState.Group) -> PackedInt32Array:
+static func _rancang(s: GameState, mode: int, g: GameState.Group,
+		gaya: Gaya) -> PackedInt32Array:
 	var rute: PackedInt32Array = g.motor_path if mode != KERETA else Lines.route(s, KERETA,
 			PackedInt32Array([s.zones[g.from].tile, s.zones[g.to].tile]))
-	var ruas: int = maxi(1, roundi((rute.size() - 1) / float(_JARAK_HALTE)))
+	var ruas: int = maxi(1, roundi((rute.size() - 1) / float(gaya.jarak_halte)))
 	var halte := PackedInt32Array()
 	if rute.size() > ruas:
 		for i: int in ruas + 1:
@@ -208,8 +245,9 @@ static func _rancang(s: GameState, mode: int, g: GameState.Group) -> PackedInt32
 
 
 ## Membuka satu trayek jika terbeli lengkap dengan armada dan jalur khususnya.
-static func _buka(s: GameState, mode: int, halte: PackedInt32Array, tarif: int) -> bool:
-	var armada: int = _ARMADA_AWAL[mode]
+static func _buka(s: GameState, mode: int, halte: PackedInt32Array, tarif: int,
+		gaya: Gaya) -> bool:
+	var armada: int = gaya.armada[mode]
 	var biaya: int = Lines.quote(s, mode, halte)
 	if biaya == 0:
 		return false
@@ -239,22 +277,35 @@ static func _petak_macet(s: GameState, path: PackedInt32Array) -> PackedInt32Arr
 	return macet
 
 
+## Menolkan atau mengembalikan semua tarif sesuai `gaya`.
+static func _atur_gratis(s: GameState, gaya: Gaya, tarif_lama: Dictionary) -> void:
+	if tarif_lama.is_empty() and s.day > gaya.hari_gratis and s.cash > gaya.kas_gratis:
+		for line: GameState.Line in s.lines:
+			tarif_lama[line.id] = line.fare
+			_wajib(Lines.set_fare(s, line.id, 0))
+	elif not tarif_lama.is_empty() and s.cash < _KAS_BERHENTI_GRATIS:
+		for line: GameState.Line in s.lines:
+			_wajib(Lines.set_fare(s, line.id, tarif_lama.get(line.id, line.fare)))
+		tarif_lama.clear()
+
+
 ## Pemeriksaan bulanan: armada, tarif, lalu jalur khusus. `selesai` berarti semua arus sudah
 ## dibuatkan trayek langsung, jadi tarif boleh turun.
-static func _atur_trayek(s: GameState, tarif: int, catatan: Dictionary, selesai: bool) -> void:
+static func _atur_trayek(s: GameState, tarif: int, catatan: Dictionary, selesai: bool,
+		gratis: bool, gaya: Gaya) -> void:
 	var penuh: Dictionary = Demand.full_lines(s)
 	for line: GameState.Line in s.lines:
 		if not Transit.is_running(s, line) or s.day - line.opened_day < Balance.DAYS_PER_MONTH:
 			continue
 		var ramai: bool = penuh.has(line.id)
 		var laba: int = line.income - line.cost
-		if ramai and line.fleet < Balance.MAX_FLEET and laba > 0:
-			var tambah: int = mini(Balance.MAX_FLEET - line.fleet, ceili(line.fleet / 4.0))
-			if tambah * Balance.VEHICLE_PRICE[line.mode] <= _bebas(s):
-				_wajib(Lines.set_fleet(s, line.id, line.fleet + tambah))
-		elif tarif == TARIF_MENYESUAIKAN:
-			_ubah_tarif(s, line, ramai, catatan, selesai)
-		if laba < 0 and not ramai and line.fleet > (1 if line.mode == KERETA else 3) \
+		var tambah: int = mini(Balance.MAX_FLEET - line.fleet, 1 if line.mode == KERETA else 2)
+		if ramai and tambah > 0 and (laba > 0 or gratis) \
+				and tambah * Balance.VEHICLE_PRICE[line.mode] <= _bebas(s):
+			_wajib(Lines.set_fleet(s, line.id, line.fleet + tambah))
+		elif tarif == TARIF_MENYESUAIKAN and not gratis:
+			_ubah_tarif(s, line, ramai, catatan, selesai, gaya.maks_tarif)
+		if laba < 0 and not gratis and not ramai and line.fleet > (1 if line.mode == KERETA else 3) \
 				and line.riders < 0.5 * _daya_angkut(line):
 			_wajib(Lines.set_fleet(s, line.id, line.fleet - 1))
 		catatan.get_or_add(line.id, [0, 1])[0] = line.income
@@ -268,7 +319,7 @@ static func _atur_trayek(s: GameState, tarif: int, catatan: Dictionary, selesai:
 ## Tarif naik di trayek penuh. Selain itu arahnya dibalik tiap kali pendapatan turun. Jika
 ## `selesai` dan kas cukup, tarif diturunkan supaya porsi angkutan umum naik.
 static func _ubah_tarif(s: GameState, line: GameState.Line, ramai: bool, catatan: Dictionary,
-		selesai: bool) -> void:
+		selesai: bool, maks_tarif: int) -> void:
 	var lama: Array = catatan.get_or_add(line.id, [0, 1])
 	if ramai:
 		lama[1] = 1
@@ -279,7 +330,7 @@ static func _ubah_tarif(s: GameState, line: GameState.Line, ramai: bool, catatan
 	if selesai and not ramai and _bebas(s) > 0:
 		langkah = -_LANGKAH_TARIF
 		terendah = 0
-	_wajib(Lines.set_fare(s, line.id, clampi(line.fare + langkah, terendah, Balance.MAX_FARE)))
+	_wajib(Lines.set_fare(s, line.id, clampi(line.fare + langkah, terendah, maks_tarif)))
 
 
 ## Penumpang sehari jika semua kendaraan selalu penuh di jalan kosong.

@@ -13,8 +13,8 @@ const LEBAR := 440.0
 const HARI := 10
 ## Hari paling sedikit di antara dua saran.
 const JEDA := 60
-## Menit tunggu yang membuat armada lebih penting daripada tarif.
-const _LAMA_TUNGGU := 10.0
+## Bagian kursi terisi yang membuat trayek dianggap ramai.
+const _RAMAI := 0.5
 
 ## Masalah yang sudah dimengerti pemain, sebagai Kind -> true.
 var known := {}
@@ -106,11 +106,15 @@ func _saran(s: GameState, line: GameState.Line) -> String:
 		return "%s penuh terus dengan armada terbanyak. Naikkan tarif, atau buka trayek lain di dekatnya." % nama
 	if penuh:
 		return "%s merugi padahal penuh. Naikkan tarif supaya biayanya tertutup." % nama
-	var tunggu: float = Transit.headway(s, line) / 2.0
-	if tunggu >= _LAMA_TUNGGU and tunggu < INF and line.fleet < Balance.MAX_FLEET:
-		return "%s merugi karena orang menunggu %d menit. Tambah armadanya." % [
-				nama, roundi(tunggu)]
-	return "%s merugi. Naikkan tarif, atau kurangi armada supaya biayanya turun." % nama
+	var jarak: float = Transit.headway(s, line)
+	var kursi: float = 2.0 * Balance.PERIOD_MINUTES * Balance.PERIODS_PER_DAY / jarak \
+			* Balance.VEHICLE_CAPACITY[line.mode]
+	if line.riders >= _RAMAI * kursi:
+		return "%s merugi padahal ramai. Naikkan tarif sedikit demi sedikit." % nama
+	if line.fleet == 1:
+		return "%s merugi karena sepi: orang menunggu %d menit. Tambah armada atau ubah haltenya." % [
+				nama, roundi(jarak / 2.0)]
+	return "%s merugi karena sepi. Kurangi armada atau ubah haltenya." % nama
 
 
 func _tutup(hari: int) -> void:

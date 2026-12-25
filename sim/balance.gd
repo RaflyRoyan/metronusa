@@ -13,7 +13,7 @@ const GROWTH_SPREAD_MIN := 0.5
 const MOTOR_MINUTES := 1.0
 ## Diurutkan sesuai GameState.Mode (angkot, bus, kereta). Bus paling lambat karena sering
 ## berhenti, tetapi di jalur khusus lamanya tidak pernah bertambah.
-const MODE_MINUTES: Array[float] = [1.3, 2.4, 0.4]
+const MODE_MINUTES: Array[float] = [1.3, 2.6, 0.4]
 ## Beban per petak per periode sebelum jalan terasa macet.
 const ROAD_CAPACITY := 1100.0
 ## Sisa kapasitas motor dan angkot di petak berjalur khusus.
@@ -39,7 +39,7 @@ const START_CASH := 30_000_000_000
 
 ## Harga dan tarif diurutkan sesuai GameState.Mode (angkot, bus, kereta).
 const STOP_PRICE: Array[int] = [5_000_000, 50_000_000, 4_000_000_000]
-const VEHICLE_PRICE: Array[int] = [150_000_000, 500_000_000, 14_000_000_000]
+const VEHICLE_PRICE: Array[int] = [150_000_000, 500_000_000, 15_000_000_000]
 const DEFAULT_FARE: Array[int] = [5000, 5000, 10_000]
 ## Harga rel kereta per petak.
 const RAIL_PRICE_PER_TILE := 2_500_000_000
@@ -49,7 +49,7 @@ const BUS_LANE_PRICE := 100_000_000
 ## Batas per trayek. Koridor yang masih penuh bisa ditambah trayek lain, jadi yang menahan bus
 ## adalah lamanya perjalanan (MODE_MINUTES), dan yang menahan kereta adalah harganya.
 const MAX_FLEET := 10
-const MAX_FARE := 20_000
+const MAX_FARE := 23_000
 ## Persen harga kendaraan yang kembali saat armada dijual.
 const VEHICLE_REFUND_PERCENT := 50
 
@@ -76,10 +76,10 @@ const REFRESH_SLOTS := 4
 
 ## Penumpang per kendaraan dan beban jalan tiap kali lewat (setara motor), diurutkan sesuai
 ## GameState.Mode (angkot, bus, kereta).
-const VEHICLE_CAPACITY: Array[int] = [16, 35, 450]
+const VEHICLE_CAPACITY: Array[int] = [16, 28, 450]
 const VEHICLE_ROAD_USE: Array[float] = [3.0, 6.0, 0.0]
 ## Biaya operasional per kendaraan per hari, diurutkan sesuai GameState.Mode.
-const VEHICLE_DAILY_COST: Array[int] = [300_000, 1_400_000, 10_000_000]
+const VEHICLE_DAILY_COST: Array[int] = [300_000, 1_200_000, 10_000_000]
 ## Perawatan rel kereta per petak per hari.
 const RAIL_UPKEEP_PER_TILE := 3_000_000
 const MONTHLY_SUBSIDY := 250_000_000

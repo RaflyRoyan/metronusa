@@ -628,6 +628,26 @@ func test_saran_trayek_rugi() -> void:
 	await _tutup(main)
 
 
+## Saran harus cocok dengan penyebabnya: ramai, sepi, atau terlalu jarang lewat.
+func test_saran_rugi_sesuai_penyebab() -> void:
+	for kasus: Array in [
+			[4, 100_000, ["Naikkan tarif"], ["armada"]],
+			[4, 0, ["sepi", "Kurangi armada", "halte"], ["arif"]],
+			[1, 0, ["sepi", "menunggu", "Tambah armada", "halte"], ["arif"]]]:
+		var main: Main = await _dengan_dua_trayek()
+		main.state.lines[0].fleet = kasus[0]
+		_lewati_hari(main, LineHint.HARI, func(line: GameState.Line) -> void:
+			line.income = 0
+			line.riders = kasus[1])
+		var teks: String = _semua_teks(main.line_hint)
+		for kata: String in kasus[2]:
+			check(teks.contains(kata), "harus menyebut %s: %s" % [kata, teks])
+		for kata: String in kasus[3]:
+			check(not teks.contains(kata), "tidak boleh menyebut %s: %s" % [kata, teks])
+		await _periksa(main, Vector2i(1280, 720), "saran rugi")
+		await _tutup(main)
+
+
 func test_saran_trayek_penuh() -> void:
 	var main: Main = await _dengan_dua_trayek()
 	var g: GameState.Group = main.state.groups[0]

@@ -42,7 +42,7 @@ godot --path .
 Dari Git Bash:
 
 ```sh
-bash tests/run.sh                                  # semua, sekitar 3 menit
+bash tests/run.sh                                  # semua, sekitar 2,5 menit
 bash tests/run.sh test_lines.gd                    # satu berkas
 bash tests/run.sh test_balance.gd:test_campuran_1  # satu tes
 ```
