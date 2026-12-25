@@ -154,7 +154,7 @@ func _cuplik(s: GameState) -> Array:
 			return [l.id, l.mode, l.stops, l.path, l.fleet, l.fare, l.opened_day, l.riders,
 				l.income, l.cost, l.riders_today, l.income_today]),
 		s.groups.map(func(g: GameState.Group) -> Array:
-			return [g.from, g.to, g.trips, g.share, g.motor_cost, g.transit_cost, g.lines,
+			return [g.from, g.to, g.trips, g.share, g.motor_cost, g.transit_cost, g.fare, g.lines,
 				g.motor_path])]
 
 

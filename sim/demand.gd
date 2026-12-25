@@ -21,14 +21,14 @@ static func build_groups(s: GameState) -> void:
 	for asal: GameState.Zone in rumah:
 		# Dipilih menurut jarak saja, supaya pasangannya tidak berganti saat kota tumbuh.
 		tujuan.sort_custom(func(a: GameState.Zone, b: GameState.Zone) -> bool:
-			var ja: int = _distance(asal.tile, a.tile)
-			var jb: int = _distance(asal.tile, b.tile)
+			var ja: int = Transit.distance(asal.tile, a.tile)
+			var jb: int = Transit.distance(asal.tile, b.tile)
 			return ja < jb or (ja == jb and a.id < b.id))
 		var bobot := PackedFloat64Array()
 		var total: float = 0.0
 		for i: int in jatah:
 			bobot.append(tujuan[i].size
-					/ (1.0 + _distance(asal.tile, tujuan[i].tile) / Balance.DISTANCE_DECAY))
+					/ (1.0 + Transit.distance(asal.tile, tujuan[i].tile) / Balance.DISTANCE_DECAY))
 			total += bobot[i]
 		for i: int in jatah:
 			var kunci := Vector2i(asal.id, tujuan[i].id)
@@ -155,16 +155,11 @@ static func explain(s: GameState, g: GameState.Group) -> String:
 	if g.transit_cost < 0.0:
 		var akibat: String = "Semua naik motor." if g.motor_cost >= 0.0 else "Perjalanan batal."
 		return judul + motor + " Angkutan umum: tidak ada trayek yang menghubungkan. " + akibat
-	var tarif: int = 0
-	for id: int in g.lines:
-		var line: GameState.Line = Lines.find(s, id)
-		if line != null:
-			tarif += line.fare
 	var transit: int = maxi(0, g.lines.size() - 1)
-	var menit: float = g.transit_cost - tarif / Balance.RUPIAH_PER_MINUTE \
+	var menit: float = g.transit_cost - g.fare / Balance.RUPIAH_PER_MINUTE \
 			- transit * Balance.TRANSFER_PENALTY
 	var angkutan: String = " Dengan angkutan umum %d menit, tarif Rp%d, %d kali transit." % [
-			roundi(menit), tarif, transit]
+			roundi(menit), g.fare, transit]
 	var mayoritas: String = "angkutan umum" if g.share >= 0.5 else "motor"
 	var persen: int = roundi(100.0 * maxf(g.share, 1.0 - g.share))
 	return judul + motor + angkutan + " Mayoritas memilih %s (%d%%)." % [mayoritas, persen]
@@ -202,14 +197,9 @@ static func _refresh(s: GameState, groups: Array[GameState.Group]) -> void:
 			g.motor_cost = tempuh + _motor_money(g.motor_path) / Balance.RUPIAH_PER_MINUTE
 		var trip: Transit.Trip = angkutan.find(asal, ke)
 		g.transit_cost = -1.0 if trip == null else trip.cost
+		g.fare = 0 if trip == null else trip.fare
 		g.lines = PackedInt32Array() if trip == null else trip.lines
 
 
 static func _motor_money(path: PackedInt32Array) -> int:
 	return Balance.PARKING_FEE + Balance.FUEL_PER_TILE * (path.size() - 1)
-
-
-static func _distance(a: int, b: int) -> int:
-	var lebar: int = Balance.MAP_SIZE
-	@warning_ignore("integer_division")
-	return absi(a % lebar - b % lebar) + absi(a / lebar - b / lebar)

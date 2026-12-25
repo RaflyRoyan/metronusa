@@ -39,6 +39,8 @@ class Group:
 	var share: float
 	var motor_cost: float = -1.0
 	var transit_cost: float = -1.0
+	## Jumlah tarif yang dipakai saat transit_cost dihitung.
+	var fare: int
 	var lines: PackedInt32Array
 	var motor_path: PackedInt32Array
 

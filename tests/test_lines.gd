@@ -26,7 +26,7 @@ func _dengan_trayek() -> GameState:
 func _cuplik(s: GameState) -> Array:
 	return [s.cash, s.next_line_id, s.bus_lane.duplicate(), s.lines.map(func(l: GameState.Line) -> Array:
 		return [l.id, l.mode, l.stops.duplicate(), l.path.duplicate(), l.fleet, l.fare, l.opened_day]),
-		s.groups.map(func(g: GameState.Group) -> Array: return [g.lines.duplicate(), g.transit_cost])]
+		s.groups.map(func(g: GameState.Group) -> Array: return [g.lines.duplicate(), g.transit_cost, g.fare])]
 
 
 ## Perintah harus ditolak dengan alasan dan tanpa mengubah state.

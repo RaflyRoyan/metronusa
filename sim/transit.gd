@@ -69,7 +69,7 @@ class Network:
 			_dekat_menit.append(PackedFloat64Array())
 		for a: int in jumlah:
 			for b: int in range(_akhir[a], jumlah):
-				var jarak: int = Transit._distance(_tile[a], _tile[b])
+				var jarak: int = Transit.distance(_tile[a], _tile[b])
 				if jarak <= Balance.MAX_TRANSFER_WALK:
 					var menit: float = jarak * Balance.WALK_MINUTES + Balance.TRANSFER_PENALTY
 					_dekat[a].append(b)
@@ -113,9 +113,9 @@ class Network:
 			# Lapis 0 tidak punya lanjutan.
 			var c: int = tujuan.lanjut[lapis - 1][a] if lapis > 0 else -1
 			if c < 0:
-				t.walk += Transit._distance(_tile[a], to) * Balance.WALK_MINUTES
+				t.walk += Transit.distance(_tile[a], to) * Balance.WALK_MINUTES
 				break
-			t.walk += Transit._distance(_tile[a], _tile[c]) * Balance.WALK_MINUTES
+			t.walk += Transit.distance(_tile[a], _tile[c]) * Balance.WALK_MINUTES
 			b = c
 			lapis -= 1
 		t.transfers = t.lines.size() - 1
@@ -128,7 +128,7 @@ class Network:
 			var simpul := PackedInt32Array()
 			var menit := PackedFloat64Array()
 			for i: int in _tile.size():
-				var jarak: int = Transit._distance(tile, _tile[i])
+				var jarak: int = Transit.distance(tile, _tile[i])
 				if jarak <= Balance.MAX_STOP_WALK:
 					simpul.append(i)
 					menit.append(jarak * Balance.WALK_MINUTES)
@@ -247,7 +247,8 @@ static func _headway_of(line: GameState.Line, menit: PackedFloat64Array) -> floa
 	return 2.0 * menit[menit.size() - 1] / line.fleet
 
 
-static func _distance(a: int, b: int) -> int:
+## Jarak Manhattan antara dua petak.
+static func distance(a: int, b: int) -> int:
 	var lebar: int = Balance.MAP_SIZE
 	@warning_ignore("integer_division")
 	return absi(a % lebar - b % lebar) + absi(a / lebar - b / lebar)

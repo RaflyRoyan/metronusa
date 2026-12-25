@@ -279,3 +279,25 @@ func test_penjelasan() -> void:
 			check(teks.contains("Mayoritas " + pilihan), teks)
 		return
 	check(false, "harus ada kelompok dengan rute angkutan umum")
+
+
+## Menit di penjelasan tidak boleh berubah hanya karena tarif diubah sebelum rute dihitung ulang.
+func test_penjelasan_setelah_tarif_berubah() -> void:
+	var s := _baru()
+	_jaringan(s, ANGKOT, 20)
+	_langkah(s, 8)
+	var calon := s.groups.filter(func(g: GameState.Group) -> bool: return g.transit_cost >= 0.0)
+	check(not calon.is_empty(), "harus ada kelompok dengan rute angkutan umum")
+	if calon.is_empty():
+		return
+	var g: GameState.Group = calon[0]
+	var tarif := 0
+	for id: int in g.lines:
+		tarif += Lines.find(s, id).fare
+	var menit := roundi(g.transit_cost - tarif / Balance.RUPIAH_PER_MINUTE
+			- (g.lines.size() - 1) * Balance.TRANSFER_PENALTY)
+	var harapan := "Dengan angkutan umum %d menit, tarif Rp%d," % [menit, tarif]
+	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
+	for line: GameState.Line in s.lines:
+		Lines.set_fare(s, line.id, 50000)
+	check(Demand.explain(s, g).contains(harapan), Demand.explain(s, g))
