@@ -14,7 +14,7 @@ var _tanah := MapGround.new()
 var _kota := MapCity.new()
 var _data := MapOverlay.new()
 var _garis := MapLines.new()
-var _kendaraan := MapVehicles.new()
+var vehicles := MapVehicles.new()
 var _tanda := MapMarkers.new()
 var _state: GameState
 var _ringkasan: Array = []
@@ -27,7 +27,7 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dunia)
-	for lapis: Node2D in [_tanah, _kota, _garis, _data, _kendaraan]:
+	for lapis: Node2D in [_tanah, _kota, _garis, _data, vehicles]:
 		_dunia.add_child(lapis)
 	_tanda.view = self
 	_tanda.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,7 +66,7 @@ func refresh() -> void:
 		_tanda.show_state(_state)
 	if trayek_berubah or _data.layer != MapOverlay.Layer.MATI:
 		_data.show_state(_state)
-	_kendaraan.show_state(_state, _garis.offsets)
+	vehicles.show_state(_state, _garis.offsets)
 
 
 func set_forecast(forecast: Forecast) -> void:
@@ -74,14 +74,14 @@ func set_forecast(forecast: Forecast) -> void:
 
 
 func set_speed(speed: int) -> void:
-	_kendaraan.speed = speed
+	vehicles.speed = speed
 
 
 func set_layer(layer: MapOverlay.Layer) -> void:
 	_data.set_layer(layer)
 	var redup: bool = layer != MapOverlay.Layer.MATI
 	_garis.modulate = Color(1, 1, 1, 0.3) if redup else Color.WHITE
-	_kendaraan.visible = not redup
+	vehicles.show_motor = not redup
 
 
 func select(line_id: int, zone_id: int) -> void:
@@ -224,6 +224,7 @@ func _pindah(posisi: Vector2) -> void:
 	var tengah: Vector2 = free_area.get_center()
 	var kota: float = MapGeometry.SIZE * zoom
 	_dunia.position = posisi.clamp(tengah - Vector2.ONE * kota, tengah)
+	vehicles.zoom = zoom
 	_tanda.queue_redraw()
 
 
